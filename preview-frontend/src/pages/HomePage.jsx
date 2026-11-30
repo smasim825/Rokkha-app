@@ -36,6 +36,19 @@ export function HomePage({
     onChangeDate(d.toISOString().slice(0, 10));
   };
 
+  const formatDisplayDate = (iso) => {
+    const dt = new Date(`${iso}T00:00:00Z`);
+    return dt.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+  };
+
+  const todayIso = new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
+  const isToday = targetDate === todayIso;
+
   return (
     <div className="bg-[#F4F0E6] pb-6">
       {/* 1. Hero Section */}
@@ -60,10 +73,10 @@ export function HomePage({
               <button
                 type="button"
                 onClick={onGoShelters}
-                className="p-[2.5px] rounded-[14px] border-[1.8px] border-[#247A5B] inline-block cursor-pointer"
+                className="p-[2px] rounded-[13px] border-[1.8px] border-[#247A5B] inline-block cursor-pointer"
               >
-                <span className="px-3.5 py-2 rounded-[10px] bg-[#247A5B] text-white font-extrabold text-[13px] inline-flex items-center gap-1.5">
-                  <LifeBuoy className="w-4 h-4" />
+                <span className="px-3.5 py-2 rounded-[10px] bg-[#247A5B] text-white font-extrabold text-[12.5px] whitespace-nowrap inline-flex items-center gap-1.5">
+                  <LifeBuoy className="w-4 h-4 shrink-0" />
                   {isBn ? 'সাহায্য চান' : 'Request help'}
                 </span>
               </button>
@@ -76,12 +89,12 @@ export function HomePage({
           <button
             type="button"
             onClick={onGoMap}
-            className="bg-[#173D32] text-white rounded-[18px] px-3 py-3 flex items-center gap-2 cursor-pointer"
+            className="bg-[#173D32] text-white rounded-[18px] px-2.5 py-3 flex items-center gap-1.5 cursor-pointer"
           >
             <span className="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
               <Map className="w-4 h-4" />
             </span>
-            <span className="text-[12.5px] font-bold truncate flex-1 text-left">
+            <span className="text-[12px] font-bold whitespace-nowrap flex-1 text-left">
               {isBn ? 'লাইভ মানচিত্র' : 'Explore Live Map'}
             </span>
             <ChevronRight className="w-4 h-4 text-white/70 shrink-0" />
@@ -90,12 +103,12 @@ export function HomePage({
           <button
             type="button"
             onClick={onGoShelters}
-            className="bg-white text-[#173D32] border border-[#E0D8C8] rounded-[18px] px-3 py-3 flex items-center gap-2 cursor-pointer"
+            className="bg-white text-[#173D32] border border-[#E0D8C8] rounded-[18px] px-2.5 py-3 flex items-center gap-1.5 cursor-pointer"
           >
             <span className="w-7 h-7 rounded-lg bg-[#EAF3EE] flex items-center justify-center shrink-0">
               <Hospital className="w-4 h-4 text-[#173D32]" />
             </span>
-            <span className="text-[12.5px] font-bold truncate flex-1 text-left">
+            <span className="text-[12px] font-bold whitespace-nowrap flex-1 text-left">
               {isBn ? 'আশ্রয় ও সেবা' : 'Shelters & Aid'}
             </span>
             <ChevronRight className="w-4 h-4 text-[#4F5F53] shrink-0" />
@@ -109,10 +122,10 @@ export function HomePage({
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10.5px] font-extrabold tracking-wider text-[#4F5F53] uppercase truncate">
-                {isBn ? 'আজকের সার্বিক পরিস্থিতি' : "TODAY'S NATIONWIDE SITUATION"} · {targetDate}
+              <span className="text-[10px] font-extrabold tracking-wider text-[#4F5F53] uppercase">
+                {isBn ? 'আজকের সার্বিক পরিস্থিতি' : "TODAY'S NATIONWIDE SITUATION"} · {formatDisplayDate(targetDate).toUpperCase()}
               </span>
-              <span className={`w-2 h-2 rounded-full ${error ? 'bg-[#C69A50]' : 'bg-[#247A5B]'}`} />
+              <span className={`w-2 h-2 rounded-full shrink-0 ${error ? 'bg-[#C69A50]' : 'bg-[#247A5B]'}`} />
             </div>
             <div className="mt-1.5 text-[12.5px]">
               {loading ? (
@@ -159,12 +172,12 @@ export function HomePage({
           </button>
           <div className="flex-1 flex items-center justify-center gap-1.5 text-[13px] font-bold text-[#263B32]">
             <Calendar className="w-3.5 h-3.5" />
-            <input
-              type="date"
-              value={targetDate}
-              onChange={(e) => e.target.value && onChangeDate(e.target.value)}
-              className="bg-transparent font-bold text-[#263B32] text-xs outline-none"
-            />
+            <span>{formatDisplayDate(targetDate)}</span>
+            {isToday && (
+              <span className="px-2 py-0.5 rounded-xl bg-[#EAF3EE] text-[#173D32] text-[11px] font-bold">
+                {isBn ? 'আজ' : 'Today'}
+              </span>
+            )}
           </div>
           <button type="button" onClick={() => shiftDate(1)} className="p-1.5 text-[#263B32] cursor-pointer">
             <ChevronRight className="w-4 h-4" />

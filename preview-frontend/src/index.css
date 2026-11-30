@@ -11,3 +11,12 @@
   --rk-border: #E0D8C8;
   --rk-muted: #4F5F53;
 }
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

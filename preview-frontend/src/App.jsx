@@ -12,7 +12,9 @@ export default function App() {
   const [isBn, setIsBn] = useState(false);
   const [navIndex, setNavIndex] = useState(0);
   const [sosOpen, setSosOpen] = useState(false);
-  const [targetDate, setTargetDate] = useState('2024-08-22');
+  const [targetDate, setTargetDate] = useState(() =>
+    new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10),
+  );
   const [predictions, setPredictions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -41,7 +43,7 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-[#eae6dc]">
       {/* iPhone Preview Frame */}
-      <div className="relative w-[390px] h-[820px] max-w-full rounded-[48px] border-[10px] border-[#1f2933] bg-[#F4F0E6] shadow-2xl overflow-hidden flex flex-col">
+      <div className="relative w-[412px] h-[852px] max-w-full rounded-[48px] border-[10px] border-[#1f2933] bg-[#F4F0E6] shadow-2xl overflow-hidden flex flex-col">
         {/* Top Dynamic Island */}
         <div className="h-7 bg-[#F4F0E6] flex items-center justify-center shrink-0">
           <div className="w-24 h-4 bg-[#1f2933] rounded-full" />
@@ -53,7 +55,7 @@ export default function App() {
           onOpenSettings={() => setNavIndex(3)}
         />
 
-        <main className="flex-1 overflow-y-auto relative">
+        <main className="flex-1 overflow-y-auto no-scrollbar relative">
           {navIndex === 0 && (
             <HomePage
               isBn={isBn}
