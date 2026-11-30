@@ -570,16 +570,10 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
 
-          // ── 5. SAVED HOME LOCATION & ATTRIBUTION ──
+          // ── 5. SAVED HOME LOCATION ──
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
-            child: Column(
-              children: [
-                _HomeLocationCard(state: state, onOpenAccount: onOpenAccount),
-                const SizedBox(height: 14),
-                AttributionCard(isBn: isBn),
-              ],
-            ),
+            child: _HomeLocationCard(state: state, onOpenAccount: onOpenAccount),
           ),
         ],
       ),
