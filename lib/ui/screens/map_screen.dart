@@ -223,13 +223,13 @@ class _MapScreenState extends State<MapScreen> {
             ),
             children: [
               // Soft muted OpenStreetMap base layer matching website look
-              Opacity(
-                opacity: 0.42,
-                child: TileLayer(
-                  urlTemplate:
-                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.rokkha.rokkha_mobile',
-                  maxZoom: 18,
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.rokkha.rokkha_mobile',
+                maxZoom: 18,
+                tileBuilder: (context, tileWidget, tile) => Opacity(
+                  opacity: 0.45,
+                  child: tileWidget,
                 ),
               ),
 
@@ -255,7 +255,6 @@ class _MapScreenState extends State<MapScreen> {
                       for (final ring in div.polygons)
                         Polygon(
                           points: ring,
-                          color: Colors.transparent,
                           borderColor: RokkhaColors.forestDeep,
                           borderStrokeWidth: 1.6,
                         ),
