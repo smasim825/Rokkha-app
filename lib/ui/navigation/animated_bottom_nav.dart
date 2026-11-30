@@ -16,9 +16,9 @@ class RokkhaNavItem {
   final String? badgeText;
 }
 
-/// Full-width bottom navigation bar modeled after the bsafe reference layout:
-/// 4 labeled tabs (2 left, 2 right) with a large centered circular SOS button
-/// and Rokkha brand green (#247A5B) surface.
+/// Bottom navigation bar with rounded top corners, a smooth central cradle
+/// cutout for the floating circular SOS button, and sliding active pill,
+/// keeping Rokkha's brand green (#247A5B) palette.
 class RokkhaAnimatedBottomNav extends StatefulWidget {
   const RokkhaAnimatedBottomNav({
     super.key,
@@ -41,7 +41,8 @@ class RokkhaAnimatedBottomNav extends StatefulWidget {
 }
 
 class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
-  static const double _barHeight = 64.0;
+  static const double _barHeight = 68.0;
+  static const double _sosSize = 60.0;
   static const Duration _motionDuration = Duration(milliseconds: 500);
   static const Curve _motionCurve = Cubic(0.22, 1.0, 0.36, 1.0);
 
@@ -52,67 +53,72 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
   @override
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
+    final totalBarHeight = _barHeight + bottomPadding;
 
     return SizedBox(
-      height: _barHeight + bottomPadding + 20,
+      height: totalBarHeight + 24,
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.bottomCenter,
         children: [
-          // Full-width Brand Green Bottom Bar
-          Container(
-            height: _barHeight + bottomPadding,
-            padding: EdgeInsets.only(bottom: bottomPadding),
-            decoration: const BoxDecoration(
-              color: RokkhaColors.brand,
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x26173D32),
-                  blurRadius: 14,
-                  offset: Offset(0, -4),
-                ),
-              ],
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final slotWidth = constraints.maxWidth / 5;
-                final activeSlot = _slotForTabIndex(widget.selectedIndex);
+          // Curved-Notch Brand Green Bar
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: totalBarHeight,
+            child: CustomPaint(
+              painter: _NotchedBarPainter(
+                color: RokkhaColors.brand,
+                cornerRadius: 24,
+                notchRadius: 40,
+              ),
+              child: Padding(
+                padding: EdgeInsets.only(bottom: bottomPadding),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final slotWidth = constraints.maxWidth / 5;
+                    final activeSlot = _slotForTabIndex(widget.selectedIndex);
+                    final pillWidth = (slotWidth - 14).clamp(44.0, 64.0);
 
-                return Stack(
-                  children: [
-                    // Sliding Active Pill Highlight
-                    AnimatedPositioned(
-                      duration: _motionDuration,
-                      curve: _motionCurve,
-                      left: activeSlot * slotWidth + 8,
-                      top: 6,
-                      width: slotWidth - 16,
-                      height: _barHeight - 12,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: RokkhaColors.forestDeep.withAlpha(110),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
-
-                    // 4 Labeled Tabs + Center Spacer for SOS
-                    Row(
+                    return Stack(
                       children: [
-                        _buildTab(0),
-                        _buildTab(1),
-                        const Expanded(child: SizedBox()),
-                        _buildTab(2),
-                        _buildTab(3),
+                        // Sliding Pill Highlight behind active icon
+                        AnimatedPositioned(
+                          duration: _motionDuration,
+                          curve: _motionCurve,
+                          left: activeSlot * slotWidth +
+                              (slotWidth - pillWidth) / 2,
+                          top: 8,
+                          width: pillWidth,
+                          height: 34,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white.withAlpha(46),
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                          ),
+                        ),
+
+                        // 4 Labeled Tabs + Center Spacer for SOS
+                        Row(
+                          children: [
+                            _buildTab(0),
+                            _buildTab(1),
+                            const Expanded(child: SizedBox()),
+                            _buildTab(2),
+                            _buildTab(3),
+                          ],
+                        ),
                       ],
-                    ),
-                  ],
-                );
-              },
+                    );
+                  },
+                ),
+              ),
             ),
           ),
 
-          // Centered Large Circular SOS Button
+          // Centered Floating Circular SOS Button
           Positioned(
             top: 0,
             child: Tooltip(
@@ -120,18 +126,14 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
               child: GestureDetector(
                 onTap: widget.onSosTap,
                 child: Container(
-                  width: 66,
-                  height: 66,
-                  decoration: BoxDecoration(
+                  width: _sosSize,
+                  height: _sosSize,
+                  decoration: const BoxDecoration(
                     color: RokkhaColors.dangerAccent,
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: RokkhaColors.surface,
-                      width: 3,
-                    ),
-                    boxShadow: const [
+                    boxShadow: [
                       BoxShadow(
-                        color: Color(0x48B3392D),
+                        color: Color(0x4DB3392D),
                         blurRadius: 16,
                         offset: Offset(0, 6),
                       ),
@@ -142,7 +144,7 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
                       'SOS',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 17,
+                        fontSize: 16,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.8,
                       ),
@@ -165,56 +167,120 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
         onTap: () => widget.onSelect(index),
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(
-                  isActive ? item.activeIcon : item.icon,
-                  size: 22,
-                  color: isActive ? Colors.white : RokkhaColors.mist,
-                ),
-                if (item.badgeText != null)
-                  Positioned(
-                    right: -8,
-                    top: -5,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 1,
-                      ),
-                      decoration: BoxDecoration(
-                        color: RokkhaColors.riskAlert,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        item.badgeText!,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.start,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    isActive ? item.activeIcon : item.icon,
+                    size: 22,
+                    color: isActive ? Colors.white : RokkhaColors.mist,
+                  ),
+                  if (item.badgeText != null)
+                    Positioned(
+                      right: -8,
+                      top: -4,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: RokkhaColors.riskAlert,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          item.badgeText!,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            Text(
-              item.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
-                color: isActive ? Colors.white : RokkhaColors.mist,
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 6),
+              Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                  color: isActive ? Colors.white : RokkhaColors.mist,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _NotchedBarPainter extends CustomPainter {
+  const _NotchedBarPainter({
+    required this.color,
+    required this.cornerRadius,
+    required this.notchRadius,
+  });
+
+  final Color color;
+  final double cornerRadius;
+  final double notchRadius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final cx = w / 2;
+    final r = cornerRadius;
+    final nr = notchRadius;
+
+    final path = Path()
+      ..moveTo(0, r)
+      ..quadraticBezierTo(0, 0, r, 0)
+      ..lineTo(cx - nr - 18, 0)
+      ..cubicTo(
+        cx - nr - 2,
+        0,
+        cx - nr + 4,
+        36,
+        cx,
+        36,
+      )
+      ..cubicTo(
+        cx + nr - 4,
+        36,
+        cx + nr + 2,
+        0,
+        cx + nr + 18,
+        0,
+      )
+      ..lineTo(w - r, 0)
+      ..quadraticBezierTo(w, 0, w, r)
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+
+    canvas.drawShadow(path, const Color(0x33173D32), 10, false);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.fill,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _NotchedBarPainter oldDelegate) =>
+      oldDelegate.color != color ||
+      oldDelegate.cornerRadius != cornerRadius ||
+      oldDelegate.notchRadius != notchRadius;
 }
