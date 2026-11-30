@@ -133,15 +133,19 @@ class AppShell extends StatelessWidget {
       appBar: AppBar(
         toolbarHeight: 60,
         backgroundColor: RokkhaColors.page,
-        centerTitle: true,
-        leadingWidth: 76,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 10, top: 12, bottom: 12),
-          child: TextButton(
+        centerTitle: false,
+        titleSpacing: 14,
+        title: Image.asset(
+          'assets/images/logo.png',
+          height: 36,
+          fit: BoxFit.contain,
+        ),
+        actions: [
+          TextButton(
             style: TextButton.styleFrom(
               backgroundColor: RokkhaColors.limestone,
               foregroundColor: RokkhaColors.forest,
-              minimumSize: const Size(52, 32),
+              minimumSize: const Size(52, 34),
               padding: const EdgeInsets.symmetric(horizontal: 10),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -153,13 +157,6 @@ class AppShell extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
             ),
           ),
-        ),
-        title: Image.asset(
-          'assets/images/logo.png',
-          height: 38,
-          fit: BoxFit.contain,
-        ),
-        actions: [
           IconButton(
             tooltip: isBn ? 'সেটিংস ও অ্যাকাউন্ট' : 'Settings & Account',
             icon: const Icon(
