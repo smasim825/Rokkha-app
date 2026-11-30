@@ -8,7 +8,6 @@ import '../screens/account_screen.dart';
 import '../screens/aid_screen.dart';
 import '../screens/alerts_screen.dart';
 import '../screens/home_screen.dart';
-import '../screens/intelligence_screen.dart';
 import '../screens/map_screen.dart';
 import 'animated_bottom_nav.dart';
 
@@ -33,8 +32,8 @@ class AppShell extends StatelessWidget {
       const MapScreen(),
       const AlertsScreen(),
       const AidScreen(),
-      IntelligenceScreen(onOpenAccount: () => _openAccount(context)),
     ];
+    final safeIndex = state.navIndex.clamp(0, screens.length - 1);
 
     return Scaffold(
       extendBody: true,
@@ -96,11 +95,11 @@ class AppShell extends StatelessWidget {
         ],
       ),
       body: IndexedStack(
-        index: state.navIndex,
+        index: safeIndex,
         children: screens,
       ),
       bottomNavigationBar: RokkhaAnimatedBottomNav(
-        selectedIndex: state.navIndex,
+        selectedIndex: safeIndex,
         onSelect: state.setNavIndex,
         items: [
           RokkhaNavItem(
@@ -124,11 +123,6 @@ class AppShell extends StatelessWidget {
             icon: Icons.local_hospital_outlined,
             activeIcon: Icons.local_hospital,
             label: s.navAid,
-          ),
-          RokkhaNavItem(
-            icon: Icons.insights_outlined,
-            activeIcon: Icons.insights,
-            label: s.navMore,
           ),
         ],
       ),
