@@ -169,10 +169,10 @@ class HomeScreen extends StatelessWidget {
                           minimumSize: const Size(0, 48),
                         ),
                         onPressed: () => state.setNavIndex(2),
-                        icon: const Icon(Icons.warning_amber_rounded,
+                        icon: const Icon(Icons.local_hospital_outlined,
                             size: 18, color: RokkhaColors.brand),
                         label: Text(
-                          isBn ? 'বর্তমান সতর্কতা' : 'Current Warnings',
+                          isBn ? 'আশ্রয় ও হেল্পলাইন' : 'Shelters & Aid',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -280,9 +280,9 @@ class HomeScreen extends StatelessWidget {
                             ),
                             const Spacer(),
                             InkWell(
-                              onTap: () => state.setNavIndex(2),
+                              onTap: () => state.setNavIndex(1),
                               child: Text(
-                                isBn ? 'বিস্তারিত →' : 'View Alerts →',
+                                isBn ? 'মানচিত্রে দেখুন →' : 'View on Map →',
                                 style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w800,
@@ -415,7 +415,7 @@ class HomeScreen extends StatelessWidget {
                       : 'Locate nearby flood shelters, hospitals, and clinics, and access verified national disaster response helplines.',
                   actionLabel:
                       isBn ? 'আশ্রয়কেন্দ্র দেখুন →' : 'Find Safe Shelters →',
-                  onTap: () => state.setNavIndex(3),
+                  onTap: () => state.setNavIndex(2),
                 ),
               ],
             ),
@@ -511,7 +511,7 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                         InkWell(
-                          onTap: () => state.setNavIndex(3),
+                          onTap: () => state.setNavIndex(2),
                           child: Text(
                             isBn ? 'সব নম্বর দেখুন' : 'All Helplines',
                             style: const TextStyle(

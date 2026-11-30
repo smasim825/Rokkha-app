@@ -6,7 +6,6 @@ import '../../core/utils/formatters.dart';
 import '../../state/app_state.dart';
 import '../screens/account_screen.dart';
 import '../screens/aid_screen.dart';
-import '../screens/alerts_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/map_screen.dart';
 import 'animated_bottom_nav.dart';
@@ -30,7 +29,6 @@ class AppShell extends StatelessWidget {
     final screens = [
       HomeScreen(onOpenAccount: () => _openAccount(context)),
       const MapScreen(),
-      const AlertsScreen(),
       const AidScreen(),
     ];
     final safeIndex = state.navIndex.clamp(0, screens.length - 1);
@@ -91,11 +89,6 @@ class AppShell extends StatelessWidget {
             icon: Icons.map_outlined,
             activeIcon: Icons.map,
             label: s.navMap,
-          ),
-          RokkhaNavItem(
-            icon: Icons.warning_amber_outlined,
-            activeIcon: Icons.warning_amber_rounded,
-            label: s.navAlerts,
             badgeText:
                 alertCount > 0 ? Formatters.numStr(alertCount, isBn) : null,
           ),
