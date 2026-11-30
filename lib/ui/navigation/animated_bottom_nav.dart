@@ -75,7 +75,7 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
         child: Container(
           height: _barHeight,
           decoration: BoxDecoration(
-            color: RokkhaColors.forestDeep,
+            color: RokkhaColors.brand,
             borderRadius: BorderRadius.circular(20),
             boxShadow: const [
               BoxShadow(
@@ -118,7 +118,7 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
                       height: _pillSize,
                       child: Container(
                         decoration: BoxDecoration(
-                          color: RokkhaColors.sage,
+                          color: RokkhaColors.forestDeep,
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
