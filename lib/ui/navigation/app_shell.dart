@@ -39,30 +39,10 @@ class AppShell extends StatelessWidget {
       extendBody: true,
       appBar: AppBar(
         titleSpacing: 14,
-        title: Row(
-          children: [
-            Image.asset(
-              'assets/images/logo.png',
-              height: 28,
-              fit: BoxFit.contain,
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: RokkhaColors.limestone,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                s.appSubtitle,
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: RokkhaColors.forest,
-                ),
-              ),
-            ),
-          ],
+        title: Image.asset(
+          'assets/images/logo.png',
+          height: 28,
+          fit: BoxFit.contain,
         ),
         actions: [
           TextButton(
