@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+:root {
+  --rk-page: #F4F0E6;
+  --rk-surface: #FFFFFF;
+  --rk-secondary: #EFE7D8;
+  --rk-forest: #263B32;
+  --rk-forest-deep: #173D32;
+  --rk-brand: #247A5B;
+  --rk-brand-soft: #EAF3EE;
+  --rk-border: #E0D8C8;
+  --rk-muted: #4F5F53;
+}
