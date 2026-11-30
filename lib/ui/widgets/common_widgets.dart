@@ -188,11 +188,18 @@ class DateStepperBar extends StatelessWidget {
     final today = Formatters.dhakaToday();
     final isToday = targetDate == today;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: RokkhaColors.surface,
         border: Border.all(color: RokkhaColors.border),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D173D32),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -205,20 +212,20 @@ class DateStepperBar extends StatelessWidget {
           Expanded(
             child: InkWell(
               onTap: () => _pickDate(context),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.calendar_today,
+                    const Icon(Icons.calendar_today_outlined,
                         size: 15, color: RokkhaColors.forest),
                     const SizedBox(width: 6),
                     Text(
                       Formatters.formatDisplayDate(targetDate, isBn),
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
-                        fontSize: 14,
+                        fontSize: 13.5,
                         color: RokkhaColors.forest,
                       ),
                     ),
@@ -226,17 +233,17 @@ class DateStepperBar extends StatelessWidget {
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                            horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: RokkhaColors.limestone,
-                          borderRadius: BorderRadius.circular(6),
+                          color: RokkhaColors.brandSoft,
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
                           isBn ? 'আজ' : 'Today',
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: RokkhaColors.forest,
+                            color: RokkhaColors.forestDeep,
                           ),
                         ),
                       ),
@@ -255,15 +262,15 @@ class DateStepperBar extends StatelessWidget {
           const SizedBox(width: 4),
           TextButton.icon(
             style: TextButton.styleFrom(
-              backgroundColor: RokkhaColors.limestone,
-              foregroundColor: RokkhaColors.forest,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              backgroundColor: RokkhaColors.brandSoft,
+              foregroundColor: RokkhaColors.forestDeep,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               minimumSize: Size.zero,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
+                  borderRadius: BorderRadius.circular(14)),
             ),
             onPressed: () => _showPastEvents(context),
-            icon: const Icon(Icons.history, size: 16),
+            icon: const Icon(Icons.history, size: 15),
             label: Text(
               isBn ? 'অতীত' : 'Events',
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
