@@ -391,12 +391,11 @@ class HomeScreen extends StatelessWidget {
           // ── 3. IMMEDIATE EMERGENCY ACCESS (Verified Hotlines) ──
           Container(
             margin: const EdgeInsets.only(top: 14),
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 96),
             decoration: const BoxDecoration(
               color: RokkhaColors.secondary,
               border: Border(
                 top: BorderSide(color: RokkhaColors.border),
-                bottom: BorderSide(color: RokkhaColors.border),
               ),
             ),
             child: Card(
@@ -496,11 +495,6 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
 
-          // ── 5. SAVED HOME LOCATION ──
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
-            child: _HomeLocationCard(state: state, onOpenAccount: onOpenAccount),
-          ),
         ],
       ),
     );
@@ -595,129 +589,6 @@ class _HotlinePill extends StatelessWidget {
                 color: RokkhaColors.muted,
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HomeLocationCard extends StatelessWidget {
-  const _HomeLocationCard({
-    required this.state,
-    required this.onOpenAccount,
-  });
-
-  final AppState state;
-  final VoidCallback onOpenAccount;
-
-  @override
-  Widget build(BuildContext context) {
-    final isBn = state.isBn;
-    final user = state.currentUser;
-    final report = state.locationReport;
-
-    if (user == null) {
-      return Card(
-        child: ListTile(
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          leading: const CircleAvatar(
-            backgroundColor: RokkhaColors.limestone,
-            child: Icon(Icons.bookmark_border, color: RokkhaColors.forest),
-          ),
-          title: Text(
-            isBn
-                ? 'আপনার বাড়ির অবস্থান সংরক্ষণ করুন'
-                : 'Save Your Home Location',
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 14,
-              color: RokkhaColors.forest,
-            ),
-          ),
-          subtitle: Text(
-            isBn
-                ? 'সাইন ইন করে আপনার এলাকার দৈনিক বন্যা প্রতিবেদন দেখুন।'
-                : 'Sign in to get daily 90m flood reports for your saved place.',
-            style: const TextStyle(fontSize: 12, color: RokkhaColors.muted),
-          ),
-          trailing: const Icon(Icons.chevron_right, color: RokkhaColors.forest),
-          onTap: onOpenAccount,
-        ),
-      );
-    }
-
-    if (report == null) {
-      return Card(
-        child: ListTile(
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          leading: const CircleAvatar(
-            backgroundColor: RokkhaColors.brandSoft,
-            child: Icon(Icons.add_location_alt, color: RokkhaColors.forest),
-          ),
-          title: Text(
-            isBn ? 'স্বাগতম, ${user.name}' : 'Welcome, ${user.name}',
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 14,
-              color: RokkhaColors.forest,
-            ),
-          ),
-          subtitle: Text(
-            isBn
-                ? 'আপনার এলাকার পূর্বাভাস দেখতে বাড়ির অবস্থান সেট করুন।'
-                : 'Set your home coordinates to see your personal flood report.',
-            style: const TextStyle(fontSize: 12, color: RokkhaColors.muted),
-          ),
-          trailing: const Icon(Icons.chevron_right, color: RokkhaColors.forest),
-          onTap: onOpenAccount,
-        ),
-      );
-    }
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.home, color: RokkhaColors.forest, size: 18),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    report.locationLabel ?? report.districtName,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      color: RokkhaColors.forest,
-                    ),
-                  ),
-                ),
-                RiskBadge(
-                  level: report.forecast?.alertLevel,
-                  probability: report.forecast?.probability,
-                  isBn: isBn,
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${report.districtName}, ${report.division}',
-              style: const TextStyle(fontSize: 12, color: RokkhaColors.muted),
-            ),
-            if (report.cellHistory != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                isBn
-                    ? '৯০মি গ্রিড: ${Formatters.toBnNum(report.cellHistory!.timesObserved)} বার পর্যবেক্ষণ, ${Formatters.toBnNum(report.cellHistory!.timesFlooded)} বার প্লাবিত'
-                    : '90m cell: observed ${report.cellHistory!.timesObserved}×, flooded ${report.cellHistory!.timesFlooded}×',
-                style: const TextStyle(fontSize: 13, color: RokkhaColors.ink),
-              ),
-            ],
           ],
         ),
       ),
