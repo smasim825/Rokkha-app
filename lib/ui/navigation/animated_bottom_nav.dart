@@ -89,9 +89,9 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
                           curve: _motionCurve,
                           left: activeSlot * slotWidth +
                               (slotWidth - pillWidth) / 2,
-                          top: 8,
+                          top: 7,
                           width: pillWidth,
-                          height: 34,
+                          height: 36,
                           child: Container(
                             decoration: BoxDecoration(
                               color: Colors.white.withAlpha(38),
@@ -173,7 +173,7 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
         child: Padding(
-          padding: const EdgeInsets.only(top: 12),
+          padding: const EdgeInsets.only(top: 11),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.start,
             children: [
@@ -182,7 +182,7 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
                 children: [
                   Icon(
                     isActive ? item.activeIcon : item.icon,
-                    size: 22,
+                    size: 27,
                     color: isActive ? Colors.white : RokkhaColors.mist,
                   ),
                   if (item.badgeText != null)
@@ -210,7 +210,7 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
                     ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 3),
               Text(
                 item.label,
                 maxLines: 1,
