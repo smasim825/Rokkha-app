@@ -41,8 +41,8 @@ class RokkhaAnimatedBottomNav extends StatefulWidget {
 }
 
 class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
-  static const double _barHeight = 68.0;
-  static const double _sosSize = 56.0;
+  static const double _barHeight = 58.0;
+  static const double _sosSize = 54.0;
   static const Duration _motionDuration = Duration(milliseconds: 500);
   static const Curve _motionCurve = Cubic(0.22, 1.0, 0.36, 1.0);
 
@@ -52,11 +52,12 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomPadding = MediaQuery.of(context).padding.bottom;
+    final rawBottom = MediaQuery.of(context).padding.bottom;
+    final bottomPadding = rawBottom > 20 ? 14.0 : rawBottom;
     final totalBarHeight = _barHeight + bottomPadding;
 
     return SizedBox(
-      height: totalBarHeight + 22,
+      height: totalBarHeight + 20,
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.bottomCenter,
@@ -89,9 +90,9 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
                           curve: _motionCurve,
                           left: activeSlot * slotWidth +
                               (slotWidth - pillWidth) / 2,
-                          top: 7,
+                          top: 5,
                           width: pillWidth,
-                          height: 36,
+                          height: 32,
                           child: Container(
                             decoration: BoxDecoration(
                               color: Colors.white.withAlpha(38),
@@ -173,7 +174,7 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
         child: Padding(
-          padding: const EdgeInsets.only(top: 11),
+          padding: const EdgeInsets.only(top: 8),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.start,
             children: [
@@ -182,7 +183,7 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
                 children: [
                   Icon(
                     isActive ? item.activeIcon : item.icon,
-                    size: 27,
+                    size: 26,
                     color: isActive ? Colors.white : RokkhaColors.mist,
                   ),
                   if (item.badgeText != null)
@@ -210,7 +211,7 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
                     ),
                 ],
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(
                 item.label,
                 maxLines: 1,
@@ -256,13 +257,13 @@ class _NotchedBarPainter extends CustomPainter {
         cx - nr,
         0,
         cx - nr + 4,
-        42,
+        36,
         cx,
-        42,
+        36,
       )
       ..cubicTo(
         cx + nr - 4,
-        42,
+        36,
         cx + nr,
         0,
         cx + nr + 14,
