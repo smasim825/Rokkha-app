@@ -91,9 +91,6 @@ class RokkhaTheme {
           fontWeight: FontWeight.w800,
           letterSpacing: -0.2,
         ),
-        shape: Border(
-          bottom: BorderSide(color: RokkhaColors.border, width: 1),
-        ),
       ),
       cardTheme: CardThemeData(
         color: RokkhaColors.surface,

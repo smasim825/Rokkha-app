@@ -141,31 +141,74 @@ class AppShell extends StatelessWidget {
           fit: BoxFit.contain,
         ),
         actions: [
-          TextButton(
-            style: TextButton.styleFrom(
-              backgroundColor: RokkhaColors.limestone,
-              foregroundColor: RokkhaColors.forest,
-              minimumSize: const Size(52, 34),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+          Center(
+            child: Material(
+              color: RokkhaColors.surface,
+              borderRadius: BorderRadius.circular(24),
+              child: InkWell(
+                onTap: state.toggleLanguage,
+                borderRadius: BorderRadius.circular(24),
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: RokkhaColors.border),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x0D173D32),
+                        blurRadius: 6,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.language,
+                          size: 16, color: RokkhaColors.brand),
+                      const SizedBox(width: 6),
+                      Text(
+                        isBn ? 'EN / বাং' : 'বাং / EN',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                          color: RokkhaColors.forestDeep,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            onPressed: state.toggleLanguage,
-            child: Text(
-              isBn ? 'EN' : 'বাংলা',
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+          ),
+          const SizedBox(width: 8),
+          Center(
+            child: Tooltip(
+              message: isBn ? 'সেটিংস ও অ্যাকাউন্ট' : 'Settings & Account',
+              child: InkWell(
+                onTap: () => _openAccount(context),
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: RokkhaColors.brandSoft,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: RokkhaColors.brand.withAlpha(45),
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.settings_outlined,
+                    size: 18,
+                    color: RokkhaColors.brandStrong,
+                  ),
+                ),
+              ),
             ),
           ),
-          IconButton(
-            tooltip: isBn ? 'সেটিংস ও অ্যাকাউন্ট' : 'Settings & Account',
-            icon: const Icon(
-              Icons.settings_outlined,
-              color: RokkhaColors.forest,
-            ),
-            onPressed: () => _openAccount(context),
-          ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 12),
         ],
       ),
       body: IndexedStack(
