@@ -133,22 +133,14 @@ class AppShell extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: RokkhaColors.page,
         centerTitle: true,
-        leading: IconButton(
-          tooltip: isBn ? 'মানচিত্র' : 'Safety Map',
-          icon: const Icon(Icons.menu, color: RokkhaColors.forest),
-          onPressed: () => state.setNavIndex(1),
-        ),
-        title: Image.asset(
-          'assets/images/logo.png',
-          height: 28,
-          fit: BoxFit.contain,
-        ),
-        actions: [
-          TextButton(
+        leadingWidth: 76,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 10, top: 10, bottom: 10),
+          child: TextButton(
             style: TextButton.styleFrom(
               backgroundColor: RokkhaColors.limestone,
               foregroundColor: RokkhaColors.forest,
-              minimumSize: const Size(48, 32),
+              minimumSize: const Size(52, 32),
               padding: const EdgeInsets.symmetric(horizontal: 10),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -160,6 +152,13 @@ class AppShell extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
             ),
           ),
+        ),
+        title: Image.asset(
+          'assets/images/logo.png',
+          height: 28,
+          fit: BoxFit.contain,
+        ),
+        actions: [
           IconButton(
             tooltip: isBn ? 'সেটিংস ও অ্যাকাউন্ট' : 'Settings & Account',
             icon: const Icon(
@@ -168,7 +167,7 @@ class AppShell extends StatelessWidget {
             ),
             onPressed: () => _openAccount(context),
           ),
-          const SizedBox(width: 2),
+          const SizedBox(width: 4),
         ],
       ),
       body: IndexedStack(
