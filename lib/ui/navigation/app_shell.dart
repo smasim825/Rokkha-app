@@ -131,11 +131,12 @@ class AppShell extends StatelessWidget {
     return Scaffold(
       extendBody: true,
       appBar: AppBar(
+        toolbarHeight: 60,
         backgroundColor: RokkhaColors.page,
         centerTitle: true,
         leadingWidth: 76,
         leading: Padding(
-          padding: const EdgeInsets.only(left: 10, top: 10, bottom: 10),
+          padding: const EdgeInsets.only(left: 10, top: 12, bottom: 12),
           child: TextButton(
             style: TextButton.styleFrom(
               backgroundColor: RokkhaColors.limestone,
@@ -155,7 +156,7 @@ class AppShell extends StatelessWidget {
         ),
         title: Image.asset(
           'assets/images/logo.png',
-          height: 28,
+          height: 38,
           fit: BoxFit.contain,
         ),
         actions: [
