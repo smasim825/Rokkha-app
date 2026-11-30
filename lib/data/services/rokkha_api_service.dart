@@ -154,8 +154,7 @@ class RokkhaApiService {
     final query = <String, String>{
       'lng': lng.toString(),
       'lat': lat.toString(),
-      'radius_meters': radiusMeters.toString(),
-      'limit': limit.toString(),
+      'max_distance_m': radiusMeters.toString(),
     };
     if (assetType != null && assetType.isNotEmpty) {
       query['asset_type'] = assetType;
@@ -164,6 +163,7 @@ class RokkhaApiService {
     if (res is Map<String, dynamic>) {
       final rows = res['results'] as List<dynamic>? ?? const [];
       return rows
+          .take(limit)
           .map((e) => AssetNearResult.fromJson(e as Map<String, dynamic>))
           .toList();
     }
