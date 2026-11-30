@@ -364,23 +364,30 @@ class _MapScreenState extends State<MapScreen> {
             ],
           ),
 
-          // Top-left Search Bar ("Search a place or district")
+          // Top Search Bar ("Search a place or district")
           Positioned(
             top: 12,
             left: 12,
-            right: 68,
+            right: 12,
             child: Material(
               color: RokkhaColors.surface,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(14),
               child: InkWell(
                 onTap: () => _openDistrictSearch(state),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 child: Container(
                   height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: RokkhaColors.border),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x14173D32),
+                        blurRadius: 10,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
                   ),
                   child: Row(
                     children: [
@@ -407,109 +414,60 @@ class _MapScreenState extends State<MapScreen> {
             ),
           ),
 
-          // Top-right Map Controls (+, -, Reset, GPS) matching website
+          // Left Floating Circular Map Controls (like reference layout)
           Positioned(
-            top: 12,
-            right: 12,
-            child: Container(
-              decoration: BoxDecoration(
-                color: RokkhaColors.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: RokkhaColors.border),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _ControlBtn(
-                    icon: Icons.add,
-                    tooltip: 'Zoom in',
-                    onTap: () => _zoomBy(1.0),
-                  ),
-                  const Divider(height: 1),
-                  _ControlBtn(
-                    icon: Icons.remove,
-                    tooltip: 'Zoom out',
-                    onTap: () => _zoomBy(-1.0),
-                  ),
-                  const Divider(height: 1),
-                  _ControlBtn(
-                    icon: Icons.home_outlined,
-                    tooltip: 'Reset Bangladesh view',
-                    onTap: _resetView,
-                  ),
-                  const Divider(height: 1),
-                  _ControlBtn(
-                    icon: _locating ? Icons.hourglass_top : Icons.my_location,
-                    tooltip: isBn ? 'আমার অবস্থান' : 'My location',
-                    onTap: _locating ? null : _useGpsCheck,
-                  ),
-                ],
-              ),
+            left: 14,
+            bottom: 112,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _CircleControlBtn(
+                  icon: _locating ? Icons.hourglass_top : Icons.my_location,
+                  tooltip: isBn ? 'আমার অবস্থান' : 'My location',
+                  onTap: _locating ? null : _useGpsCheck,
+                ),
+                const SizedBox(height: 10),
+                _CircleControlBtn(
+                  icon: Icons.add,
+                  tooltip: 'Zoom in',
+                  onTap: () => _zoomBy(1.0),
+                ),
+                const SizedBox(height: 10),
+                _CircleControlBtn(
+                  icon: Icons.remove,
+                  tooltip: 'Zoom out',
+                  onTap: () => _zoomBy(-1.0),
+                ),
+                const SizedBox(height: 10),
+                _CircleControlBtn(
+                  icon: Icons.home_outlined,
+                  tooltip: 'Reset Bangladesh view',
+                  onTap: _resetView,
+                ),
+              ],
             ),
           ),
 
-          // Bottom-left "Is your area safe?" Card matching website
+          // Bottom-right Compact "Check my location" Pill
           Positioned(
-            bottom: 92,
-            left: 12,
-            child: Container(
-              width: 225,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: RokkhaColors.surface.withAlpha(245),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: RokkhaColors.border),
+            bottom: 112,
+            right: 14,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: RokkhaColors.brand,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 42),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on_outlined,
-                          size: 16, color: RokkhaColors.forest),
-                      const SizedBox(width: 5),
-                      Text(
-                        isBn
-                            ? 'আপনার এলাকা কি নিরাপদ?'
-                            : 'Is your area safe?',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: RokkhaColors.forestDeep,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    isBn
-                        ? 'বন্যা ঝুঁকি দেখতে মানচিত্রের যেকোনো স্থানে ট্যাপ করুন।'
-                        : 'Tap any spot on the map to check flood risk.',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: RokkhaColors.muted,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: RokkhaColors.brand,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(0, 38),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                      ),
-                      onPressed: _locating ? null : _useGpsCheck,
-                      icon: const Icon(Icons.my_location, size: 15),
-                      label: Text(
-                        isBn ? 'আমার অবস্থান দেখুন' : 'Check my location',
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                  ),
-                ],
+              onPressed: _locating ? null : _useGpsCheck,
+              icon: const Icon(Icons.shield_outlined, size: 16),
+              label: Text(
+                isBn ? 'এলাকা যাচাই' : 'Check my area',
+                style: const TextStyle(fontSize: 12.5),
               ),
             ),
           ),
@@ -519,8 +477,8 @@ class _MapScreenState extends State<MapScreen> {
   }
 }
 
-class _ControlBtn extends StatelessWidget {
-  const _ControlBtn({
+class _CircleControlBtn extends StatelessWidget {
+  const _CircleControlBtn({
     required this.icon,
     required this.tooltip,
     this.onTap,
@@ -532,14 +490,21 @@ class _ControlBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: SizedBox(
-        width: 40,
-        height: 38,
-        child: Tooltip(
-          message: tooltip,
-          child: Icon(icon, size: 18, color: RokkhaColors.forestDeep),
+    return Material(
+      color: RokkhaColors.surface,
+      shape: const CircleBorder(),
+      elevation: 3,
+      shadowColor: const Color(0x28173D32),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Tooltip(
+            message: tooltip,
+            child: Icon(icon, size: 20, color: RokkhaColors.forestDeep),
+          ),
         ),
       ),
     );

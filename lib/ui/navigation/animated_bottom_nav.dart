@@ -16,8 +16,9 @@ class RokkhaNavItem {
   final String? badgeText;
 }
 
-/// Floating animated sliding-pill bottom navigation bar with a centered SOS
-/// action button and 600ms cubic-bezier slide animation for the 4 main tabs.
+/// Full-width bottom navigation bar modeled after the bsafe reference layout:
+/// 4 labeled tabs (2 left, 2 right) with a large centered circular SOS button
+/// and Rokkha brand green (#247A5B) surface.
 class RokkhaAnimatedBottomNav extends StatefulWidget {
   const RokkhaAnimatedBottomNav({
     super.key,
@@ -28,7 +29,6 @@ class RokkhaAnimatedBottomNav extends StatefulWidget {
     required this.sosLabel,
   });
 
-  /// Expects 4 items (2 left of SOS, 2 right of SOS).
   final List<RokkhaNavItem> items;
   final int selectedIndex;
   final ValueChanged<int> onSelect;
@@ -42,135 +42,117 @@ class RokkhaAnimatedBottomNav extends StatefulWidget {
 
 class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
   static const double _barHeight = 64.0;
-  static const double _pillSize = 46.0;
-  static const Duration _motionDuration = Duration(milliseconds: 600);
+  static const Duration _motionDuration = Duration(milliseconds: 500);
   static const Curve _motionCurve = Cubic(0.22, 1.0, 0.36, 1.0);
 
   int _slotForTabIndex(int tabIndex) {
-    // 5 slots total: [0, 1, SOS(2), 3, 4]
     return tabIndex < 2 ? tabIndex : tabIndex + 1;
-  }
-
-  double _pillLeftForTab(int tabIndex, double width) {
-    final slot = _slotForTabIndex(tabIndex);
-    final slotWidth = width / 5;
-    return (slot + 0.5) * slotWidth - (_pillSize / 2);
   }
 
   @override
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
-    final bottomMargin = bottomPadding > 20 ? 12.0 : 10.0;
 
-    return SafeArea(
-      top: false,
-      bottom: false,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(10, 0, 10, bottomMargin),
-        child: SizedBox(
-          height: _barHeight + 14,
-          child: Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.bottomCenter,
-            children: [
-              // Floating Brand Green Bar
-              Container(
-                height: _barHeight,
-                decoration: BoxDecoration(
-                  color: RokkhaColors.brand,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x33173D32),
-                      blurRadius: 18,
-                      offset: Offset(0, 8),
+    return SizedBox(
+      height: _barHeight + bottomPadding + 20,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.bottomCenter,
+        children: [
+          // Full-width Brand Green Bottom Bar
+          Container(
+            height: _barHeight + bottomPadding,
+            padding: EdgeInsets.only(bottom: bottomPadding),
+            decoration: const BoxDecoration(
+              color: RokkhaColors.brand,
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x26173D32),
+                  blurRadius: 14,
+                  offset: Offset(0, -4),
+                ),
+              ],
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final slotWidth = constraints.maxWidth / 5;
+                final activeSlot = _slotForTabIndex(widget.selectedIndex);
+
+                return Stack(
+                  children: [
+                    // Sliding Active Pill Highlight
+                    AnimatedPositioned(
+                      duration: _motionDuration,
+                      curve: _motionCurve,
+                      left: activeSlot * slotWidth + 8,
+                      top: 6,
+                      width: slotWidth - 16,
+                      height: _barHeight - 12,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: RokkhaColors.forestDeep.withAlpha(110),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+
+                    // 4 Labeled Tabs + Center Spacer for SOS
+                    Row(
+                      children: [
+                        _buildTab(0),
+                        _buildTab(1),
+                        const Expanded(child: SizedBox()),
+                        _buildTab(2),
+                        _buildTab(3),
+                      ],
                     ),
                   ],
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final width = constraints.maxWidth;
-                    final targetLeft =
-                        _pillLeftForTab(widget.selectedIndex, width);
+                );
+              },
+            ),
+          ),
 
-                    return Stack(
-                      children: [
-                        // Sliding Rounded-Square Active Pill
-                        AnimatedPositioned(
-                          duration: _motionDuration,
-                          curve: _motionCurve,
-                          left: targetLeft,
-                          top: (_barHeight - _pillSize) / 2,
-                          width: _pillSize,
-                          height: _pillSize,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: RokkhaColors.forestDeep,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                        ),
-
-                        // 4 Tab Slots + Empty Center Spacer for SOS
-                        Positioned.fill(
-                          child: Row(
-                            children: [
-                              _buildTab(0),
-                              _buildTab(1),
-                              const Expanded(child: SizedBox()),
-                              _buildTab(2),
-                              _buildTab(3),
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-
-              // Centered Elevated SOS Button
-              Positioned(
-                top: 0,
-                child: Tooltip(
-                  message: widget.sosLabel,
-                  child: GestureDetector(
-                    onTap: widget.onSosTap,
-                    child: Container(
-                      width: 58,
-                      height: 58,
-                      decoration: BoxDecoration(
-                        color: RokkhaColors.dangerAccent,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: RokkhaColors.page,
-                          width: 3.5,
-                        ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x40B3392D),
-                            blurRadius: 14,
-                            offset: Offset(0, 6),
-                          ),
-                        ],
+          // Centered Large Circular SOS Button
+          Positioned(
+            top: 0,
+            child: Tooltip(
+              message: widget.sosLabel,
+              child: GestureDetector(
+                onTap: widget.onSosTap,
+                child: Container(
+                  width: 66,
+                  height: 66,
+                  decoration: BoxDecoration(
+                    color: RokkhaColors.dangerAccent,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: RokkhaColors.surface,
+                      width: 3,
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x48B3392D),
+                        blurRadius: 16,
+                        offset: Offset(0, 6),
                       ),
-                      child: const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.sos_rounded,
-                            color: Colors.white,
-                            size: 26,
-                          ),
-                        ],
+                    ],
+                  ),
+                  child: const Center(
+                    child: Text(
+                      'SOS',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.8,
                       ),
                     ),
                   ),
                 ),
               ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -183,28 +165,24 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
         onTap: () => widget.onSelect(index),
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
-        child: Tooltip(
-          message: item.label,
-          child: Center(
-            child: Stack(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Stack(
               clipBehavior: Clip.none,
               children: [
-                AnimatedScale(
-                  duration: const Duration(milliseconds: 200),
-                  scale: isActive ? 1.08 : 1.0,
-                  child: Icon(
-                    isActive ? item.activeIcon : item.icon,
-                    size: 24,
-                    color: isActive ? Colors.white : RokkhaColors.mist,
-                  ),
+                Icon(
+                  isActive ? item.activeIcon : item.icon,
+                  size: 22,
+                  color: isActive ? Colors.white : RokkhaColors.mist,
                 ),
                 if (item.badgeText != null)
                   Positioned(
                     right: -8,
-                    top: -6,
+                    top: -5,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
+                        horizontal: 4,
                         vertical: 1,
                       ),
                       decoration: BoxDecoration(
@@ -215,7 +193,7 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
                         item.badgeText!,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 10,
+                          fontSize: 9,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -223,7 +201,18 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
                   ),
               ],
             ),
-          ),
+            const SizedBox(height: 3),
+            Text(
+              item.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
+                color: isActive ? Colors.white : RokkhaColors.mist,
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -131,7 +131,13 @@ class AppShell extends StatelessWidget {
     return Scaffold(
       extendBody: true,
       appBar: AppBar(
-        titleSpacing: 14,
+        backgroundColor: RokkhaColors.page,
+        centerTitle: true,
+        leading: IconButton(
+          tooltip: isBn ? 'মানচিত্র' : 'Safety Map',
+          icon: const Icon(Icons.menu, color: RokkhaColors.forest),
+          onPressed: () => state.setNavIndex(1),
+        ),
         title: Image.asset(
           'assets/images/logo.png',
           height: 28,
@@ -142,7 +148,7 @@ class AppShell extends StatelessWidget {
             style: TextButton.styleFrom(
               backgroundColor: RokkhaColors.limestone,
               foregroundColor: RokkhaColors.forest,
-              minimumSize: const Size(52, 34),
+              minimumSize: const Size(48, 32),
               padding: const EdgeInsets.symmetric(horizontal: 10),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -151,20 +157,18 @@ class AppShell extends StatelessWidget {
             onPressed: state.toggleLanguage,
             child: Text(
               isBn ? 'EN' : 'বাংলা',
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
             ),
           ),
           IconButton(
-            tooltip: isBn ? 'অ্যাকাউন্ট' : 'Account',
-            icon: Icon(
-              state.currentUser != null
-                  ? Icons.account_circle
-                  : Icons.account_circle_outlined,
+            tooltip: isBn ? 'সেটিংস ও অ্যাকাউন্ট' : 'Settings & Account',
+            icon: const Icon(
+              Icons.settings_outlined,
               color: RokkhaColors.forest,
             ),
             onPressed: () => _openAccount(context),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
         ],
       ),
       body: IndexedStack(
