@@ -22,9 +22,37 @@ class DistrictGeo {
   final LatLng center;
 }
 
+class DivisionGeo {
+  const DivisionGeo({
+    required this.name,
+    required this.polygons,
+    required this.center,
+  });
+
+  final String name;
+  final List<List<LatLng>> polygons;
+  final LatLng center;
+}
+
+class RiverLabelGeo {
+  const RiverLabelGeo({
+    required this.en,
+    this.bn,
+    required this.rank,
+    required this.point,
+  });
+
+  final String en;
+  final String? bn;
+  final int rank;
+  final LatLng point;
+}
+
 class GeoDataService {
   List<DistrictGeo>? _districts;
+  List<DivisionGeo>? _divisions;
   List<List<LatLng>>? _rivers;
+  List<RiverLabelGeo>? _riverLabels;
   Map<String, String> _namesBn = {};
 
   Future<List<DistrictGeo>> loadDistricts() async {
@@ -87,6 +115,49 @@ class GeoDataService {
     }
     _rivers = lines;
     return lines;
+  }
+
+  Future<List<DivisionGeo>> loadDivisions() async {
+    if (_divisions != null) return _divisions!;
+    final raw = await rootBundle.loadString('assets/geo/divisions.json');
+    final fc = jsonDecode(raw) as Map<String, dynamic>;
+    final features = fc['features'] as List<dynamic>? ?? const [];
+    final result = <DivisionGeo>[];
+    for (final f in features) {
+      final feature = f as Map<String, dynamic>;
+      final props = feature['properties'] as Map<String, dynamic>? ?? const {};
+      final geom = feature['geometry'] as Map<String, dynamic>? ?? const {};
+      final name = (props['name'] ?? props['ADM1_EN'] ?? '').toString();
+      final polygons = _extractPolygons(geom);
+      if (polygons.isEmpty || name.isEmpty) continue;
+      result.add(DivisionGeo(
+        name: name.toUpperCase(),
+        polygons: polygons,
+        center: _computeCenter(polygons),
+      ));
+    }
+    _divisions = result;
+    return result;
+  }
+
+  Future<List<RiverLabelGeo>> loadRiverLabels() async {
+    if (_riverLabels != null) return _riverLabels!;
+    final raw = await rootBundle.loadString('assets/geo/river-labels.json');
+    final list = jsonDecode(raw) as List<dynamic>;
+    final result = <RiverLabelGeo>[];
+    for (final item in list) {
+      final m = item as Map<String, dynamic>;
+      final at = m['at'] as List<dynamic>?;
+      if (at == null || at.length < 2) continue;
+      result.add(RiverLabelGeo(
+        en: (m['en'] ?? '').toString(),
+        bn: m['bn'] as String?,
+        rank: (m['rank'] as num?)?.toInt() ?? 3,
+        point: LatLng((at[1] as num).toDouble(), (at[0] as num).toDouble()),
+      ));
+    }
+    _riverLabels = result;
+    return result;
   }
 
   String districtName(String pcode, String fallback, bool isBn) {

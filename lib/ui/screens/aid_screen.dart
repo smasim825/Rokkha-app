@@ -164,7 +164,7 @@ class _AidScreenState extends State<AidScreen>
       color: RokkhaColors.forest,
       onRefresh: _fetchShelters,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
         children: [
           // Location & GPS Controls
           Card(
@@ -267,9 +267,20 @@ class _AidScreenState extends State<AidScreen>
                         return Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: ChoiceChip(
-                            label: Text(t.$2),
+                            label: Text(
+                              t.$2,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: selected
+                                    ? Colors.white
+                                    : RokkhaColors.forest,
+                              ),
+                            ),
                             selected: selected,
-                            selectedColor: RokkhaColors.limestone,
+                            selectedColor: RokkhaColors.forest,
+                            backgroundColor: RokkhaColors.surface,
+                            checkmarkColor: Colors.white,
+                            side: const BorderSide(color: RokkhaColors.border),
                             onSelected: (_) {
                               setState(() => _assetType = t.$1);
                               _fetchShelters();
@@ -366,7 +377,7 @@ class _AidScreenState extends State<AidScreen>
 
   Widget _buildContactsTab(bool isBn) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
       children: [
         Text(
           isBn ? 'যাচাইকৃত জরুরি যোগাযোগ নম্বর' : 'Verified Flood Helplines',

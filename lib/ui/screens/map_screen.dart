@@ -4,7 +4,6 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/rokkha_theme.dart';
-import '../../core/utils/formatters.dart';
 import '../../data/models/asset.dart';
 import '../../data/services/geo_data_service.dart';
 import '../../state/app_state.dart';
@@ -21,25 +20,40 @@ class MapScreen extends StatefulWidget {
 
 class _MapScreenState extends State<MapScreen> {
   final MapController _mapController = MapController();
+  static const LatLng _bangladeshCenter = LatLng(23.75, 90.35);
+  static const double _defaultZoom = 6.8;
 
-  bool _showRivers = true;
-  bool _pickAPlaceMode = false;
   bool _locating = false;
   LatLng? _pinnedPoint;
 
+  List<DivisionGeo> _divisions = const [];
   List<List<LatLng>> _rivers = const [];
+  List<RiverLabelGeo> _riverLabels = const [];
   List<AssetNearResult> _nearbyShelters = const [];
 
   @override
   void initState() {
     super.initState();
-    _loadRivers();
+    _loadGeoLayers();
   }
 
-  Future<void> _loadRivers() async {
+  Future<void> _loadGeoLayers() async {
+    final geo = context.read<AppState>().geo;
     try {
-      final rivers = await context.read<AppState>().geo.loadRivers();
-      if (mounted) setState(() => _rivers = rivers);
+      final results = await Future.wait([
+        geo.loadDivisions(),
+        geo.loadRivers(),
+        geo.loadRiverLabels(),
+      ]);
+      if (mounted) {
+        setState(() {
+          _divisions = results[0] as List<DivisionGeo>;
+          _rivers = results[1] as List<List<LatLng>>;
+          _riverLabels = (results[2] as List<RiverLabelGeo>)
+              .where((r) => r.rank == 1)
+              .toList();
+        });
+      }
     } catch (_) {}
   }
 
@@ -66,28 +80,13 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _handleMapTap(TapPosition tapPos, LatLng latlng) {
-    final state = context.read<AppState>();
-    if (_pickAPlaceMode) {
-      setState(() => _pinnedPoint = latlng);
-      _loadSheltersNear(latlng);
-      PointCheckSheet.show(
-        context,
-        lng: latlng.longitude,
-        lat: latlng.latitude,
-      );
-      return;
-    }
-
-    final district = state.geo.findByPoint(latlng);
-    if (district != null) {
-      DistrictDetailSheet.show(
-        context,
-        pcode: district.pcode,
-        districtName: district.name,
-        division: district.division,
-        prediction: state.predictionByPcode[district.pcode],
-      );
-    }
+    setState(() => _pinnedPoint = latlng);
+    _loadSheltersNear(latlng);
+    PointCheckSheet.show(
+      context,
+      lng: latlng.longitude,
+      lat: latlng.latitude,
+    );
   }
 
   Future<void> _useGpsCheck() async {
@@ -110,6 +109,16 @@ class _MapScreenState extends State<MapScreen> {
         SnackBar(content: Text(e.toString())),
       );
     }
+  }
+
+  void _zoomBy(double delta) {
+    final cam = _mapController.camera;
+    final nextZoom = (cam.zoom + delta).clamp(5.5, 16.0);
+    _mapController.move(cam.center, nextZoom);
+  }
+
+  void _resetView() {
+    _mapController.move(_bangladeshCenter, _defaultZoom);
   }
 
   void _openDistrictSearch(AppState state) {
@@ -193,374 +202,316 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  void _openActiveWarningsSheet(AppState state) {
-    final isBn = state.isBn;
-    final alerts = state.alerts;
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: RokkhaColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return DraggableScrollableSheet(
-          initialChildSize: 0.65,
-          minChildSize: 0.4,
-          maxChildSize: 0.9,
-          expand: false,
-          builder: (_, scrollCtrl) => Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
-                child: Row(
-                  children: [
-                    const Icon(Icons.warning_amber_rounded,
-                        color: RokkhaColors.riskAlert),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        isBn
-                            ? 'সক্রিয় বন্যা সতর্কতা (${Formatters.toBnNum(alerts.length)})'
-                            : 'Active Flood Warnings (${alerts.length})',
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: RokkhaColors.forestDeep,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-              Expanded(
-                child: alerts.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(
-                            isBn
-                                ? 'বর্তমানে কোনো জেলায় সতর্কবার্তা জারি নেই।'
-                                : 'No districts are currently on Watch or Alert.',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: RokkhaColors.muted),
-                          ),
-                        ),
-                      )
-                    : ListView.separated(
-                        controller: scrollCtrl,
-                        itemCount: alerts.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
-                        itemBuilder: (_, i) {
-                          final a = alerts[i];
-                          final name = state.geo
-                              .districtName(a.pcode, a.districtName, isBn);
-                          return ListTile(
-                            title: Text(
-                              name,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w700),
-                            ),
-                            subtitle: Text(
-                              a.division,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            trailing: RiskBadge(
-                              level: a.level,
-                              probability: a.probability,
-                              isBn: isBn,
-                            ),
-                            onTap: () {
-                              Navigator.pop(ctx);
-                              final match = state.districts
-                                  .where((d) => d.pcode == a.pcode)
-                                  .firstOrNull;
-                              if (match != null) {
-                                _mapController.move(match.center, 9.5);
-                              }
-                              DistrictDetailSheet.show(
-                                context,
-                                pcode: a.pcode,
-                                districtName: a.districtName,
-                                division: a.division,
-                              );
-                            },
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final isBn = state.isBn;
-    final alertCount = state.alertCount;
 
-    return Stack(
-      children: [
-        FlutterMap(
-          mapController: _mapController,
-          options: MapOptions(
-            initialCenter: const LatLng(23.75, 90.35),
-            initialZoom: 6.8,
-            minZoom: 5.8,
-            maxZoom: 15.0,
-            onTap: _handleMapTap,
-          ),
-          children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.rokkha.rokkha_mobile',
-              maxZoom: 18,
+    return Container(
+      color: RokkhaColors.page,
+      child: Stack(
+        children: [
+          FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: _bangladeshCenter,
+              initialZoom: _defaultZoom,
+              minZoom: 5.5,
+              maxZoom: 16.0,
+              backgroundColor: RokkhaColors.page,
+              onTap: _handleMapTap,
             ),
-            PolygonLayer(
-              polygons: [
-                for (final d in state.districts)
-                  for (final ring in d.polygons)
-                    Polygon(
-                      points: ring,
-                      color: _colorForDistrict(d, state).withAlpha(155),
-                      borderColor: RokkhaColors.forest.withAlpha(140),
-                      borderStrokeWidth: 1.0,
-                    ),
-              ],
-            ),
-            if (_showRivers && _rivers.isNotEmpty)
-              PolylineLayer(
-                polylines: _rivers
-                    .map((line) => Polyline(
-                          points: line,
-                          color: RokkhaColors.river.withAlpha(180),
-                          strokeWidth: 1.5,
-                        ))
-                    .toList(),
+            children: [
+              // Soft muted OpenStreetMap base layer matching website look
+              Opacity(
+                opacity: 0.42,
+                child: TileLayer(
+                  urlTemplate:
+                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.rokkha.rokkha_mobile',
+                  maxZoom: 18,
+                ),
               ),
-            if (_nearbyShelters.isNotEmpty)
-              MarkerLayer(
-                markers: _nearbyShelters
-                    .map((r) => Marker(
-                          point: LatLng(r.asset.lat, r.asset.lng),
-                          width: 28,
-                          height: 28,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: RokkhaColors.brand,
-                              shape: BoxShape.circle,
-                              border:
-                                  Border.all(color: Colors.white, width: 1.5),
+
+              // 64 District Polygons
+              PolygonLayer(
+                polygons: [
+                  for (final d in state.districts)
+                    for (final ring in d.polygons)
+                      Polygon(
+                        points: ring,
+                        color: _colorForDistrict(d, state).withAlpha(185),
+                        borderColor: RokkhaColors.forestDeep.withAlpha(110),
+                        borderStrokeWidth: 0.8,
+                      ),
+                ],
+              ),
+
+              // 8 Division Borders (crisp dark forest outline)
+              if (_divisions.isNotEmpty)
+                PolygonLayer(
+                  polygons: [
+                    for (final div in _divisions)
+                      for (final ring in div.polygons)
+                        Polygon(
+                          points: ring,
+                          color: Colors.transparent,
+                          borderColor: RokkhaColors.forestDeep,
+                          borderStrokeWidth: 1.6,
+                        ),
+                  ],
+                ),
+
+              // Major Rivers
+              if (_rivers.isNotEmpty)
+                PolylineLayer(
+                  polylines: _rivers
+                      .map((line) => Polyline(
+                            points: line,
+                            color: RokkhaColors.river.withAlpha(210),
+                            strokeWidth: 1.4,
+                          ))
+                      .toList(),
+                ),
+
+              // Division Name Labels
+              if (_divisions.isNotEmpty)
+                MarkerLayer(
+                  markers: _divisions
+                      .map((div) => Marker(
+                            point: div.center,
+                            width: 110,
+                            height: 22,
+                            child: IgnorePointer(
+                              child: Center(
+                                child: Text(
+                                  div.name,
+                                  style: const TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.5,
+                                    color: RokkhaColors.forestDeep,
+                                  ),
+                                ),
+                              ),
                             ),
-                            child: const Icon(Icons.local_hospital,
-                                size: 14, color: Colors.white),
+                          ))
+                      .toList(),
+                ),
+
+              // Major River Name Labels (rank 1)
+              if (_riverLabels.isNotEmpty)
+                MarkerLayer(
+                  markers: _riverLabels
+                      .map((r) => Marker(
+                            point: r.point,
+                            width: 90,
+                            height: 18,
+                            child: IgnorePointer(
+                              child: Center(
+                                child: Text(
+                                  (isBn && r.bn != null) ? r.bn! : r.en,
+                                  style: const TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w700,
+                                    fontStyle: FontStyle.italic,
+                                    color: RokkhaColors.riverText,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ))
+                      .toList(),
+                ),
+
+              // Nearby Shelters Pins
+              if (_nearbyShelters.isNotEmpty)
+                MarkerLayer(
+                  markers: _nearbyShelters
+                      .map((r) => Marker(
+                            point: LatLng(r.asset.lat, r.asset.lng),
+                            width: 28,
+                            height: 28,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: RokkhaColors.brand,
+                                shape: BoxShape.circle,
+                                border:
+                                    Border.all(color: Colors.white, width: 1.5),
+                              ),
+                              child: const Icon(Icons.local_hospital,
+                                  size: 14, color: Colors.white),
+                            ),
+                          ))
+                      .toList(),
+                ),
+
+              // Pinned Check Point
+              if (_pinnedPoint != null)
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: _pinnedPoint!,
+                      width: 36,
+                      height: 36,
+                      child: const Icon(
+                        Icons.location_pin,
+                        color: RokkhaColors.danger,
+                        size: 36,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+
+          // Top-left Search Bar ("Search a place or district")
+          Positioned(
+            top: 12,
+            left: 12,
+            right: 68,
+            child: Material(
+              color: RokkhaColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                onTap: () => _openDistrictSearch(state),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: RokkhaColors.border),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.search,
+                          size: 18, color: RokkhaColors.muted),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          isBn
+                              ? 'জেলা বা স্থান খুঁজুন...'
+                              : 'Search a place or district',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            color: RokkhaColors.muted,
                           ),
-                        ))
-                    .toList(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            if (_pinnedPoint != null)
-              MarkerLayer(
-                markers: [
-                  Marker(
-                    point: _pinnedPoint!,
-                    width: 36,
-                    height: 36,
-                    child: const Icon(
-                      Icons.location_pin,
-                      color: RokkhaColors.danger,
-                      size: 36,
+            ),
+          ),
+
+          // Top-right Map Controls (+, -, Reset, GPS) matching website
+          Positioned(
+            top: 12,
+            right: 12,
+            child: Container(
+              decoration: BoxDecoration(
+                color: RokkhaColors.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: RokkhaColors.border),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _ControlBtn(
+                    icon: Icons.add,
+                    tooltip: 'Zoom in',
+                    onTap: () => _zoomBy(1.0),
+                  ),
+                  const Divider(height: 1),
+                  _ControlBtn(
+                    icon: Icons.remove,
+                    tooltip: 'Zoom out',
+                    onTap: () => _zoomBy(-1.0),
+                  ),
+                  const Divider(height: 1),
+                  _ControlBtn(
+                    icon: Icons.home_outlined,
+                    tooltip: 'Reset Bangladesh view',
+                    onTap: _resetView,
+                  ),
+                  const Divider(height: 1),
+                  _ControlBtn(
+                    icon: _locating ? Icons.hourglass_top : Icons.my_location,
+                    tooltip: isBn ? 'আমার অবস্থান' : 'My location',
+                    onTap: _locating ? null : _useGpsCheck,
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Bottom-left "Is your area safe?" Card matching website
+          Positioned(
+            bottom: 92,
+            left: 12,
+            child: Container(
+              width: 225,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: RokkhaColors.surface.withAlpha(245),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: RokkhaColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.location_on_outlined,
+                          size: 16, color: RokkhaColors.forest),
+                      const SizedBox(width: 5),
+                      Text(
+                        isBn
+                            ? 'আপনার এলাকা কি নিরাপদ?'
+                            : 'Is your area safe?',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: RokkhaColors.forestDeep,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    isBn
+                        ? 'বন্যা ঝুঁকি দেখতে মানচিত্রের যেকোনো স্থানে ট্যাপ করুন।'
+                        : 'Tap any spot on the map to check flood risk.',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: RokkhaColors.muted,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: RokkhaColors.brand,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 38),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      onPressed: _locating ? null : _useGpsCheck,
+                      icon: const Icon(Icons.my_location, size: 15),
+                      label: Text(
+                        isBn ? 'আমার অবস্থান দেখুন' : 'Check my location',
+                        style: const TextStyle(fontSize: 12),
+                      ),
                     ),
                   ),
                 ],
               ),
-          ],
-        ),
-
-        // Top Floating Emergency Bar (Active Warnings Pill + Rivers Toggle)
-        Positioned(
-          top: 12,
-          left: 12,
-          right: 68,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                Material(
-                  color: RokkhaColors.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  child: InkWell(
-                    onTap: () => _openActiveWarningsSheet(state),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: RokkhaColors.border),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.warning_amber_rounded,
-                            size: 17,
-                            color: alertCount > 0
-                                ? RokkhaColors.riskAlert
-                                : RokkhaColors.brand,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            alertCount > 0
-                                ? (isBn
-                                    ? '${Formatters.toBnNum(alertCount)}টি জেলায় সতর্কতা'
-                                    : '$alertCount Active Warnings')
-                                : (isBn
-                                    ? 'সক্রিয় সতর্কতা দেখুন'
-                                    : 'Active Warnings'),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: RokkhaColors.forestDeep,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ChoiceChip(
-                  label: Text(
-                    isBn ? 'নদী' : 'Rivers',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: _showRivers ? Colors.white : RokkhaColors.forest,
-                    ),
-                  ),
-                  selected: _showRivers,
-                  selectedColor: RokkhaColors.forest,
-                  backgroundColor: RokkhaColors.surface,
-                  side: const BorderSide(color: RokkhaColors.border),
-                  onSelected: (v) => setState(() => _showRivers = v),
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        // Top-right Map Action Buttons (Search, Tap-to-Check 90m, GPS)
-        Positioned(
-          top: 12,
-          right: 12,
-          child: Column(
-            children: [
-              _MapActionBtn(
-                icon: Icons.search,
-                tooltip: isBn ? 'জেলা খুঁজুন' : 'Search district',
-                onTap: () => _openDistrictSearch(state),
-              ),
-              const SizedBox(height: 8),
-              _MapActionBtn(
-                icon: Icons.touch_app,
-                tooltip: isBn ? '৯০মি স্থান পরীক্ষা' : 'Check 90m spot',
-                active: _pickAPlaceMode,
-                onTap: () {
-                  setState(() => _pickAPlaceMode = !_pickAPlaceMode);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      duration: const Duration(seconds: 2),
-                      content: Text(
-                        _pickAPlaceMode
-                            ? (isBn
-                                ? 'মানচিত্রের যেকোনো স্থানে ট্যাপ করে ৯০মি ঝুঁকি দেখুন'
-                                : 'Tap anywhere on the map to check 90m flood risk')
-                            : (isBn
-                                ? 'জেলা নির্বাচন মোডে ফিরে এসেছে'
-                                : 'Switched back to district mode'),
-                      ),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 8),
-              _MapActionBtn(
-                icon: _locating ? Icons.hourglass_top : Icons.my_location,
-                tooltip: isBn ? 'আমার অবস্থান' : 'My GPS safety check',
-                onTap: _locating ? null : _useGpsCheck,
-              ),
-            ],
-          ),
-        ),
-
-        // Bottom-left Compact Legend (cleared above floating navbar)
-        Positioned(
-          bottom: 92,
-          left: 12,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: RokkhaColors.surface.withAlpha(240),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: RokkhaColors.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _LegendRow(RokkhaColors.riskAlert,
-                    isBn ? 'সতর্কবার্তা' : 'Alert'),
-                _LegendRow(RokkhaColors.riskWatch,
-                    isBn ? 'সতর্কাবস্থা' : 'Watch'),
-                _LegendRow(RokkhaColors.riskLow,
-                    isBn ? 'কম ঝুঁকি' : 'Low chance'),
-                _LegendRow(RokkhaColors.riskUnknown,
-                    isBn ? 'তথ্য নেই' : 'No data'),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _LegendRow extends StatelessWidget {
-  const _LegendRow(this.color, this.label);
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: RokkhaColors.ink,
             ),
           ),
         ],
@@ -569,42 +520,27 @@ class _LegendRow extends StatelessWidget {
   }
 }
 
-class _MapActionBtn extends StatelessWidget {
-  const _MapActionBtn({
+class _ControlBtn extends StatelessWidget {
+  const _ControlBtn({
     required this.icon,
     required this.tooltip,
-    this.active = false,
     this.onTap,
   });
 
   final IconData icon;
   final String tooltip;
-  final bool active;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: active ? RokkhaColors.forest : RokkhaColors.surface,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: RokkhaColors.border),
-          ),
-          child: Tooltip(
-            message: tooltip,
-            child: Icon(
-              icon,
-              color: active ? Colors.white : RokkhaColors.forest,
-              size: 20,
-            ),
-          ),
+    return InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        width: 40,
+        height: 38,
+        child: Tooltip(
+          message: tooltip,
+          child: Icon(icon, size: 18, color: RokkhaColors.forestDeep),
         ),
       ),
     );
