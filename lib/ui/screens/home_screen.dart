@@ -132,42 +132,32 @@ class HomeScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 10),
                                 InkWell(
-                                  onTap: () => state.setNavIndex(2),
-                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () => state.setNavIndex(1),
+                                  borderRadius: BorderRadius.circular(30),
                                   child: Container(
-                                    padding: const EdgeInsets.all(2),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 8),
                                     decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: RokkhaColors.brand,
-                                        width: 1.5,
-                                      ),
+                                      color: RokkhaColors.brand,
+                                      borderRadius: BorderRadius.circular(30),
                                     ),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 6),
-                                      decoration: BoxDecoration(
-                                        color: RokkhaColors.brand,
-                                        borderRadius: BorderRadius.circular(9),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(Icons.support,
-                                              size: 14, color: Colors.white),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            isBn
-                                                ? 'সাহায্য চান'
-                                                : 'Request help',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w800,
-                                            ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          isBn
+                                              ? 'লাইভ মানচিত্র'
+                                              : 'Explore Live Map',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w800,
                                           ),
-                                        ],
-                                      ),
+                                        ),
+                                        const SizedBox(width: 5),
+                                        const Icon(Icons.arrow_forward,
+                                            size: 14, color: Colors.white),
+                                      ],
                                     ),
                                   ),
                                 ),
@@ -181,105 +171,61 @@ class HomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
 
-                // Primary & Secondary CTAs (matching reference pill cards)
-                Row(
-                  children: [
-                    Expanded(
-                      child: Material(
-                        color: RokkhaColors.forestDeep,
+                // Full-width Secondary Action Bar (matching reference layout)
+                Material(
+                  color: RokkhaColors.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  child: InkWell(
+                    onTap: () => state.setNavIndex(2),
+                    borderRadius: BorderRadius.circular(18),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 13),
+                      decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(18),
-                        child: InkWell(
-                          onTap: () => state.setNavIndex(1),
-                          borderRadius: BorderRadius.circular(18),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 13),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 28,
-                                  height: 28,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withAlpha(32),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Icon(Icons.map_outlined,
-                                      size: 16, color: Colors.white),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    isBn
-                                        ? 'লাইভ মানচিত্র'
-                                        : 'Explore Live Map',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                const Icon(Icons.chevron_right,
-                                    size: 18, color: Colors.white70),
-                              ],
-                            ),
+                        border: Border.all(color: RokkhaColors.border),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x0D173D32),
+                            blurRadius: 10,
+                            offset: Offset(0, 3),
                           ),
-                        ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Material(
-                        color: RokkhaColors.surface,
-                        borderRadius: BorderRadius.circular(18),
-                        child: InkWell(
-                          onTap: () => state.setNavIndex(2),
-                          borderRadius: BorderRadius.circular(18),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 13),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: RokkhaColors.border),
+                              color: RokkhaColors.brandSoft,
+                              borderRadius: BorderRadius.circular(10),
                             ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 28,
-                                  height: 28,
-                                  decoration: BoxDecoration(
-                                    color: RokkhaColors.brandSoft,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Icon(
-                                      Icons.local_hospital_outlined,
-                                      size: 16,
-                                      color: RokkhaColors.forestDeep),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    isBn ? 'আশ্রয় ও সেবা' : 'Shelters & Aid',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: RokkhaColors.forestDeep,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                const Icon(Icons.chevron_right,
-                                    size: 18, color: RokkhaColors.muted),
-                              ],
+                            child: const Icon(
+                              Icons.support,
+                              size: 18,
+                              color: RokkhaColors.brand,
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              isBn
+                                  ? 'সাহায্য ও নিকটস্থ আশ্রয়কেন্দ্র'
+                                  : 'Request Help & Shelters',
+                              style: const TextStyle(
+                                color: RokkhaColors.forestDeep,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right,
+                              size: 20, color: RokkhaColors.muted),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 14),
 
