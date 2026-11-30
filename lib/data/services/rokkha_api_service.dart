@@ -31,15 +31,20 @@ class RokkhaApiService {
   }
 
   Future<List<DistrictPrediction>> getPredictions(String targetDate) async {
-    final res = await _client.getJson(
-      '/predictions',
-      query: {'target_date': targetDate},
-    );
-    if (res is Map<String, dynamic>) {
-      final rows = res['predictions'] as List<dynamic>? ?? const [];
-      return rows
-          .map((e) => DistrictPrediction.fromJson(e as Map<String, dynamic>))
-          .toList();
+    try {
+      final res = await _client.getJson(
+        '/predictions',
+        query: {'target_date': targetDate},
+      );
+      if (res is Map<String, dynamic>) {
+        final rows = res['predictions'] as List<dynamic>? ?? const [];
+        return rows
+            .map((e) => DistrictPrediction.fromJson(e as Map<String, dynamic>))
+            .toList();
+      }
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) return const [];
+      rethrow;
     }
     return const [];
   }
@@ -48,15 +53,20 @@ class RokkhaApiService {
     String targetDate, {
     String minLevel = 'watch',
   }) async {
-    final res = await _client.getJson(
-      '/alerts',
-      query: {'target_date': targetDate, 'min_level': minLevel},
-    );
-    if (res is Map<String, dynamic>) {
-      final rows = res['alerts'] as List<dynamic>? ?? const [];
-      return rows
-          .map((e) => AlertItem.fromJson(e as Map<String, dynamic>))
-          .toList();
+    try {
+      final res = await _client.getJson(
+        '/alerts',
+        query: {'target_date': targetDate, 'min_level': minLevel},
+      );
+      if (res is Map<String, dynamic>) {
+        final rows = res['alerts'] as List<dynamic>? ?? const [];
+        return rows
+            .map((e) => AlertItem.fromJson(e as Map<String, dynamic>))
+            .toList();
+      }
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) return const [];
+      rethrow;
     }
     return const [];
   }
