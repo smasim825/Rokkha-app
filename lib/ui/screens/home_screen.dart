@@ -130,39 +130,39 @@ class HomeScreen extends StatelessWidget {
                                     letterSpacing: -0.2,
                                   ),
                                 ),
-                                const SizedBox(height: 10),
+                                const SizedBox(height: 12),
                                 InkWell(
                                   onTap: () => state.setNavIndex(2),
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(14),
                                   child: Container(
-                                    padding: const EdgeInsets.all(2),
+                                    padding: const EdgeInsets.all(2.5),
                                     decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(14),
                                       border: Border.all(
                                         color: RokkhaColors.brand,
-                                        width: 1.5,
+                                        width: 1.8,
                                       ),
                                     ),
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 6),
+                                          horizontal: 16, vertical: 10),
                                       decoration: BoxDecoration(
                                         color: RokkhaColors.brand,
-                                        borderRadius: BorderRadius.circular(9),
+                                        borderRadius: BorderRadius.circular(11),
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           const Icon(Icons.support,
-                                              size: 14, color: Colors.white),
-                                          const SizedBox(width: 6),
+                                              size: 18, color: Colors.white),
+                                          const SizedBox(width: 8),
                                           Text(
                                             isBn
                                                 ? 'সাহায্য চান'
                                                 : 'Request help',
                                             style: const TextStyle(
                                               color: Colors.white,
-                                              fontSize: 11.5,
+                                              fontSize: 14,
                                               fontWeight: FontWeight.w800,
                                             ),
                                           ),
