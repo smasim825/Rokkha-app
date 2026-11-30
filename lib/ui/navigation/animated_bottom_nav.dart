@@ -42,7 +42,7 @@ class RokkhaAnimatedBottomNav extends StatefulWidget {
 
 class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
   static const double _barHeight = 68.0;
-  static const double _sosSize = 60.0;
+  static const double _sosSize = 56.0;
   static const Duration _motionDuration = Duration(milliseconds: 500);
   static const Curve _motionCurve = Cubic(0.22, 1.0, 0.36, 1.0);
 
@@ -56,22 +56,22 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
     final totalBarHeight = _barHeight + bottomPadding;
 
     return SizedBox(
-      height: totalBarHeight + 24,
+      height: totalBarHeight + 22,
       child: Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.bottomCenter,
         children: [
-          // Curved-Notch Brand Green Bar
+          // Curved-Notch Deep Forest Bar
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
             height: totalBarHeight,
             child: CustomPaint(
-              painter: _NotchedBarPainter(
-                color: RokkhaColors.brand,
+              painter: const _NotchedBarPainter(
+                color: RokkhaColors.forestDeep,
                 cornerRadius: 24,
-                notchRadius: 40,
+                notchRadius: 36,
               ),
               child: Padding(
                 padding: EdgeInsets.only(bottom: bottomPadding),
@@ -79,7 +79,7 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
                   builder: (context, constraints) {
                     final slotWidth = constraints.maxWidth / 5;
                     final activeSlot = _slotForTabIndex(widget.selectedIndex);
-                    final pillWidth = (slotWidth - 14).clamp(44.0, 64.0);
+                    final pillWidth = (slotWidth - 12).clamp(48.0, 66.0);
 
                     return Stack(
                       children: [
@@ -94,7 +94,7 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
                           height: 34,
                           child: Container(
                             decoration: BoxDecoration(
-                              color: Colors.white.withAlpha(46),
+                              color: Colors.white.withAlpha(38),
                               borderRadius: BorderRadius.circular(18),
                             ),
                           ),
@@ -133,9 +133,14 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
+                        color: Color(0x55FFFFFF),
+                        blurRadius: 12,
+                        spreadRadius: 1,
+                      ),
+                      BoxShadow(
                         color: Color(0x4DB3392D),
-                        blurRadius: 16,
-                        offset: Offset(0, 6),
+                        blurRadius: 14,
+                        offset: Offset(0, 4),
                       ),
                     ],
                   ),
@@ -144,7 +149,7 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
                       'SOS',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.8,
                       ),
@@ -246,21 +251,21 @@ class _NotchedBarPainter extends CustomPainter {
     final path = Path()
       ..moveTo(0, r)
       ..quadraticBezierTo(0, 0, r, 0)
-      ..lineTo(cx - nr - 18, 0)
+      ..lineTo(cx - nr - 14, 0)
       ..cubicTo(
-        cx - nr - 2,
+        cx - nr,
         0,
         cx - nr + 4,
-        36,
+        42,
         cx,
-        36,
+        42,
       )
       ..cubicTo(
         cx + nr - 4,
-        36,
-        cx + nr + 2,
+        42,
+        cx + nr,
         0,
-        cx + nr + 18,
+        cx + nr + 14,
         0,
       )
       ..lineTo(w - r, 0)

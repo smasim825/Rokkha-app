@@ -234,8 +234,8 @@ class AppShell extends StatelessWidget {
                 alertCount > 0 ? Formatters.numStr(alertCount, isBn) : null,
           ),
           RokkhaNavItem(
-            icon: Icons.local_hospital_outlined,
-            activeIcon: Icons.local_hospital,
+            icon: Icons.night_shelter_outlined,
+            activeIcon: Icons.night_shelter,
             label: s.navAid,
           ),
           RokkhaNavItem(
