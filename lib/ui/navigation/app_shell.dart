@@ -15,6 +15,7 @@ import '../screens/aid_screen.dart';
 import '../screens/family_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/map_screen.dart';
+import '../widgets/bangladesh_map_loader.dart';
 import '../widgets/sos_countdown_overlay.dart';
 import 'animated_bottom_nav.dart';
 
@@ -451,6 +452,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               onCancel: _cancelSosCountdown,
               isBn: isBn,
             ),
+          )
+        else
+          Positioned.fill(
+            child: BangladeshMapLoadingOverlay(isBn: isBn),
           ),
       ],
     );

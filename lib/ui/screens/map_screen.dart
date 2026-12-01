@@ -8,6 +8,7 @@ import '../../data/models/asset.dart';
 import '../../data/services/geo_data_service.dart';
 import '../../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/bangladesh_map_loader.dart';
 import '../widgets/district_detail_sheet.dart';
 import '../widgets/point_check_sheet.dart';
 
@@ -493,6 +494,21 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
           ),
+          if (state.districts.isEmpty && state.navIndex == 1)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Container(
+                  color: RokkhaColors.page.withAlpha(220),
+                  alignment: Alignment.center,
+                  child: BangladeshMapLoader(
+                    isBn: isBn,
+                    showLogo: false,
+                    mapWidth: 150,
+                    repeat: false,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
