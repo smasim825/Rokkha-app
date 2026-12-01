@@ -12,15 +12,17 @@ import '../../data/services/shake_sos_service.dart';
 import '../../state/app_state.dart';
 import '../screens/account_screen.dart';
 import '../screens/aid_screen.dart';
+import '../screens/animated_login_screen.dart';
 import '../screens/family_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/map_screen.dart';
-import '../widgets/bangladesh_map_loader.dart';
 import '../widgets/sos_countdown_overlay.dart';
 import 'animated_bottom_nav.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  const AppShell({super.key, this.showStartupOverlay = true});
+
+  final bool showStartupOverlay;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -453,9 +455,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               isBn: isBn,
             ),
           )
-        else
-          Positioned.fill(
-            child: BangladeshMapLoadingOverlay(isBn: isBn),
+        else if (widget.showStartupOverlay)
+          const Positioned.fill(
+            child: StartupSplashAndLoginOverlay(),
           ),
       ],
     );

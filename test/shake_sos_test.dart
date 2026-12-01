@@ -108,7 +108,7 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider<AppState>.value(
           value: state,
-          child: const MaterialApp(home: AppShell()),
+          child: const MaterialApp(home: AppShell(showStartupOverlay: false)),
         ),
       );
       await tester.pump();
@@ -141,7 +141,7 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider<AppState>.value(
           value: state,
-          child: const MaterialApp(home: AppShell()),
+          child: const MaterialApp(home: AppShell(showStartupOverlay: false)),
         ),
       );
       await tester.pump();
