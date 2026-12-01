@@ -383,7 +383,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           const SizedBox(width: 8),
           Center(
             child: Tooltip(
-              message: isBn ? 'সেটিংস ও অ্যাকাউন্ট' : 'Settings & Account',
+              message: isBn ? 'প্রোফাইল ও সেটিংস' : 'Profile & Settings',
               child: InkWell(
                 onTap: () => _openAccount(context),
                 customBorder: const CircleBorder(),
@@ -398,8 +398,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     ),
                   ),
                   child: const Icon(
-                    Icons.settings_outlined,
-                    size: 18,
+                    Icons.person_outline_rounded,
+                    size: 20,
                     color: RokkhaColors.brandStrong,
                   ),
                 ),
