@@ -132,7 +132,7 @@ class HomeScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 12),
                                 InkWell(
-                                  onTap: () => state.setNavIndex(2),
+                                  onTap: () => state.setNavIndex(3),
                                   borderRadius: BorderRadius.circular(14),
                                   child: Container(
                                     padding: const EdgeInsets.all(2.5),
@@ -235,7 +235,7 @@ class HomeScreen extends StatelessWidget {
                         color: RokkhaColors.surface,
                         borderRadius: BorderRadius.circular(18),
                         child: InkWell(
-                          onTap: () => state.setNavIndex(2),
+                          onTap: () => state.setNavIndex(3),
                           borderRadius: BorderRadius.circular(18),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -579,7 +579,7 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                         InkWell(
-                          onTap: () => state.setNavIndex(2),
+                          onTap: () => state.setNavIndex(3),
                           child: Text(
                             isBn ? 'সব নম্বর দেখুন' : 'All Helplines',
                             style: const TextStyle(

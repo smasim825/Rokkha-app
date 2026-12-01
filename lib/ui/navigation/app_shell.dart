@@ -7,6 +7,7 @@ import '../../core/utils/formatters.dart';
 import '../../state/app_state.dart';
 import '../screens/account_screen.dart';
 import '../screens/aid_screen.dart';
+import '../screens/family_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/map_screen.dart';
 import 'animated_bottom_nav.dart';
@@ -99,7 +100,7 @@ class AppShell extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: () {
                   Navigator.pop(ctx);
-                  state.setNavIndex(2);
+                  state.setNavIndex(3);
                 },
                 icon: const Icon(Icons.home_work_outlined),
                 label: Text(isBn
@@ -123,8 +124,8 @@ class AppShell extends StatelessWidget {
     final screens = [
       HomeScreen(onOpenAccount: () => _openAccount(context)),
       const MapScreen(),
+      const FamilyScreen(),
       const AidScreen(),
-      const AccountScreen(),
     ];
     final safeIndex = state.navIndex.clamp(0, screens.length - 1);
 
@@ -234,14 +235,14 @@ class AppShell extends StatelessWidget {
                 alertCount > 0 ? Formatters.numStr(alertCount, isBn) : null,
           ),
           RokkhaNavItem(
+            icon: Icons.groups_outlined,
+            activeIcon: Icons.groups,
+            label: isBn ? 'পরিবার' : 'Family',
+          ),
+          RokkhaNavItem(
             icon: Icons.night_shelter_outlined,
             activeIcon: Icons.night_shelter,
             label: s.navAid,
-          ),
-          RokkhaNavItem(
-            icon: Icons.person_outline,
-            activeIcon: Icons.person,
-            label: isBn ? 'অ্যাকাউন্ট' : 'Account',
           ),
         ],
       ),
