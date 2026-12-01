@@ -632,7 +632,7 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(height: 42 + MediaQuery.of(context).padding.bottom),
+          SizedBox(height: 22 + MediaQuery.of(context).padding.bottom),
         ],
       ),
     );
