@@ -39,10 +39,14 @@ class AppState extends ChangeNotifier {
   final StreamChatService streamChat;
 
   static const _langPrefKey = 'rokkha_lang_bn';
+  static const _shakePrefKey = 'rokkha_shake_sos_enabled';
 
   bool _isBn = false;
   bool get isBn => _isBn;
   AppStrings get s => AppStrings(_isBn);
+
+  bool _isShakeEnabled = true;
+  bool get isShakeEnabled => _isShakeEnabled;
 
   late String _targetDate;
   String get targetDate => _targetDate;
@@ -120,6 +124,7 @@ class AppState extends ChangeNotifier {
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
     _isBn = prefs.getBool(_langPrefKey) ?? false;
+    _isShakeEnabled = prefs.getBool(_shakePrefKey) ?? true;
     notifyListeners();
 
     await Future.wait([
@@ -158,6 +163,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_langPrefKey, _isBn);
+  }
+
+  Future<void> updateShakeSetting(bool enabled) async {
+    if (_isShakeEnabled == enabled) return;
+    _isShakeEnabled = enabled;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_shakePrefKey, enabled);
   }
 
   void setNavIndex(int index) {
