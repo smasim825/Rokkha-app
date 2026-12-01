@@ -6,6 +6,7 @@ import '../../core/theme/rokkha_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/request_help_sheet.dart';
 import '../widgets/sos_banner.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -87,7 +88,7 @@ class HomeScreen extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(18),
                   child: Container(
-                    height: 230,
+                    height: 250,
                     width: double.infinity,
                     decoration: BoxDecoration(
                       color: RokkhaColors.page,
@@ -107,7 +108,7 @@ class HomeScreen extends StatelessWidget {
                           padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
                           child: FractionallySizedBox(
                             alignment: Alignment.topLeft,
-                            widthFactor: 0.48,
+                            widthFactor: 0.54,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -160,15 +161,15 @@ class HomeScreen extends StatelessWidget {
                                       : 'Intelligent flood foresight to protect lives before waters rise.',
                                   style: const TextStyle(
                                     color: RokkhaColors.forestDeep,
-                                    fontSize: 13.5,
+                                    fontSize: 16.5,
                                     fontWeight: FontWeight.w800,
-                                    height: 1.18,
-                                    letterSpacing: -0.2,
+                                    height: 1.15,
+                                    letterSpacing: -0.25,
                                   ),
                                 ),
                                 const SizedBox(height: 12),
                                 InkWell(
-                                  onTap: () => state.setNavIndex(3),
+                                  onTap: () => showRequestHelpSheet(context),
                                   borderRadius: BorderRadius.circular(14),
                                   child: Container(
                                     padding: const EdgeInsets.all(2.5),
@@ -271,7 +272,7 @@ class HomeScreen extends StatelessWidget {
                         color: RokkhaColors.surface,
                         borderRadius: BorderRadius.circular(18),
                         child: InkWell(
-                          onTap: () => state.setNavIndex(3),
+                          onTap: () => showRequestHelpSheet(context),
                           borderRadius: BorderRadius.circular(18),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -290,14 +291,14 @@ class HomeScreen extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: const Icon(
-                                      Icons.local_hospital_outlined,
+                                      Icons.support,
                                       size: 16,
                                       color: RokkhaColors.forestDeep),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    isBn ? 'আশ্রয় ও সেবা' : 'Shelters & Aid',
+                                    isBn ? 'সাহায্য চান' : 'Request Help',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(

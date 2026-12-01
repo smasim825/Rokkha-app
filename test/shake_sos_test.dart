@@ -31,7 +31,20 @@ class FakeSosAppState extends AppState {
   Future<void> refreshDailyData() async {}
 
   @override
-  Future<Map<String, dynamic>> activateSos({String? note}) async {
+  Future<Map<String, dynamic>> activateSos({
+    String? note,
+    List<String> needs = const ['evacuation'],
+    int people = 1,
+    bool seriousInjury = false,
+    List<String> vulnerable = const [],
+    String? districtPcode,
+    String? areaNote,
+    String? contactName,
+    String? contactPhone,
+    double? overrideLat,
+    double? overrideLng,
+    double? overrideAccuracy,
+  }) async {
     activateCallCount++;
     hasActiveSos = true;
     notifyListeners();

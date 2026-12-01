@@ -314,26 +314,42 @@ class AppState extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<Map<String, dynamic>> activateSos({String? note}) async {
+  Future<Map<String, dynamic>> activateSos({
+    String? note,
+    List<String> needs = const ['evacuation'],
+    int people = 1,
+    bool seriousInjury = false,
+    List<String> vulnerable = const [],
+    String? districtPcode,
+    String? areaNote,
+    String? contactName,
+    String? contactPhone,
+    double? overrideLat,
+    double? overrideLng,
+    double? overrideAccuracy,
+  }) async {
     _isSosBusy = true;
     notifyListeners();
     try {
-      double? lat;
-      double? lng;
-      double? accuracy;
-      try {
-        final pos = await location.getCurrentLocation();
-        lat = pos.lat;
-        lng = pos.lng;
-        accuracy = pos.accuracyMeters;
-      } catch (_) {
-        // Fallback to saved user coordinates if available; never invent coordinates.
-        lat = _currentUser?.lat;
-        lng = _currentUser?.lng;
+      double? lat = overrideLat;
+      double? lng = overrideLng;
+      double? accuracy = overrideAccuracy;
+      if (lat == null || lng == null) {
+        try {
+          final pos = await location.getCurrentLocation();
+          lat = pos.lat;
+          lng = pos.lng;
+          accuracy = pos.accuracyMeters;
+        } catch (_) {
+          // Fallback to saved user coordinates if available; never invent coordinates.
+          lat = _currentUser?.lat;
+          lng = _currentUser?.lng;
+        }
       }
 
-      String? fallbackPcode;
-      if (lat == null || lng == null) {
+      String? fallbackPcode = districtPcode;
+      if ((lat == null || lng == null) &&
+          (fallbackPcode == null || fallbackPcode.isEmpty)) {
         fallbackPcode = _districts.isNotEmpty ? _districts.first.pcode : 'BD3026';
       }
 
@@ -342,7 +358,13 @@ class AppState extends ChangeNotifier {
         lng: lng,
         accuracyM: accuracy,
         districtPcode: fallbackPcode,
-        contactName: _currentUser?.name,
+        areaNote: areaNote,
+        needs: needs,
+        people: people,
+        seriousInjury: seriousInjury,
+        vulnerable: vulnerable,
+        contactName: contactName ?? _currentUser?.name,
+        contactPhone: contactPhone,
         note: note,
       );
       await refreshActiveSos();

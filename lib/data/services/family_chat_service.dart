@@ -146,7 +146,13 @@ class FamilyChatService {
     double? lng,
     double? accuracyM,
     String? districtPcode,
+    String? areaNote,
+    List<String> needs = const ['evacuation'],
+    int people = 1,
+    bool seriousInjury = false,
+    List<String> vulnerable = const [],
     String? contactName,
+    String? contactPhone,
     String? note,
   }) async {
     final token = await _auth.getToken();
@@ -158,10 +164,14 @@ class FamilyChatService {
     final clientId = 'rokkha-$hex';
     final body = <String, dynamic>{
       'client_id': clientId,
-      'needs': ['evacuation'],
-      'people': 1,
+      'needs': needs.isEmpty ? ['evacuation'] : needs,
+      'people': people.clamp(1, 500),
+      'serious_injury': seriousInjury,
+      if (vulnerable.isNotEmpty) 'vulnerable': vulnerable,
       if (contactName != null && contactName.isNotEmpty)
         'contact_name': contactName,
+      if (contactPhone != null && contactPhone.isNotEmpty)
+        'contact_phone': contactPhone,
       if (note != null && note.isNotEmpty) 'note': note,
       if (lat != null && lng != null) ...{
         'location': {
@@ -171,7 +181,10 @@ class FamilyChatService {
         'location_source': 'gps',
         'accuracy_m': ?accuracyM,
       } else if (districtPcode != null && districtPcode.isNotEmpty) ...{
-        'place': {'district_pcode': districtPcode},
+        'place': {
+          'district_pcode': districtPcode,
+          if (areaNote != null && areaNote.isNotEmpty) 'area': areaNote,
+        },
       },
     };
     final res = await _client.postJson('/sos', token: token, body: body);
