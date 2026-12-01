@@ -529,7 +529,8 @@ class HomeScreen extends StatelessWidget {
           // ── 3. IMMEDIATE EMERGENCY ACCESS (Verified Hotlines) ──
           Container(
             margin: const EdgeInsets.only(top: 14),
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 96),
+            padding: EdgeInsets.fromLTRB(
+                16, 18, 16, 76 + MediaQuery.of(context).padding.bottom),
             decoration: const BoxDecoration(
               color: RokkhaColors.secondary,
               border: Border(
@@ -632,7 +633,6 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(height: 22 + MediaQuery.of(context).padding.bottom),
         ],
       ),
     );
