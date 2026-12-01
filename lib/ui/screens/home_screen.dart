@@ -161,51 +161,10 @@ class HomeScreen extends StatelessWidget {
                                       : 'Intelligent flood foresight to protect lives before waters rise.',
                                   style: const TextStyle(
                                     color: RokkhaColors.forestDeep,
-                                    fontSize: 16.5,
+                                    fontSize: 18,
                                     fontWeight: FontWeight.w800,
                                     height: 1.15,
                                     letterSpacing: -0.25,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                InkWell(
-                                  onTap: () => showRequestHelpSheet(context),
-                                  borderRadius: BorderRadius.circular(14),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(2.5),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color: RokkhaColors.brand,
-                                        width: 1.8,
-                                      ),
-                                    ),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 16, vertical: 10),
-                                      decoration: BoxDecoration(
-                                        color: RokkhaColors.brand,
-                                        borderRadius: BorderRadius.circular(11),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(Icons.support,
-                                              size: 18, color: Colors.white),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            isBn
-                                                ? 'সাহায্য চান'
-                                                : 'Request help',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
                                   ),
                                 ),
                               ],
