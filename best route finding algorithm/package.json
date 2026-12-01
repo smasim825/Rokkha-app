@@ -1,0 +1,6 @@
+{
+  "name": "optimal-route-engine",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Portable Top-K (best 6) multimodal route-finding engine extracted from IAIT_hackathon"
+}
