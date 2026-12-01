@@ -48,11 +48,22 @@ class RiverLabelGeo {
   final LatLng point;
 }
 
+class MaskGeo {
+  const MaskGeo({
+    required this.outer,
+    required this.holes,
+  });
+
+  final List<LatLng> outer;
+  final List<List<LatLng>> holes;
+}
+
 class GeoDataService {
   List<DistrictGeo>? _districts;
   List<DivisionGeo>? _divisions;
   List<List<LatLng>>? _rivers;
   List<RiverLabelGeo>? _riverLabels;
+  MaskGeo? _mask;
   Map<String, String> _namesBn = {};
 
   Future<List<DistrictGeo>> loadDistricts() async {
@@ -158,6 +169,25 @@ class GeoDataService {
     }
     _riverLabels = result;
     return result;
+  }
+
+  Future<MaskGeo?> loadMask() async {
+    if (_mask != null) return _mask;
+    final raw = await rootBundle.loadString('assets/geo/mask.json');
+    final fc = jsonDecode(raw) as Map<String, dynamic>;
+    final features = fc['features'] as List<dynamic>? ?? const [];
+    if (features.isEmpty) return null;
+    final geom = (features.first as Map<String, dynamic>)['geometry']
+        as Map<String, dynamic>?;
+    final coords = geom?['coordinates'] as List<dynamic>?;
+    if (coords == null || coords.isEmpty) return null;
+    final outer = _toLatLngList(coords.first as List<dynamic>);
+    final holes = coords
+        .skip(1)
+        .map((r) => _toLatLngList(r as List<dynamic>))
+        .toList();
+    _mask = MaskGeo(outer: outer, holes: holes);
+    return _mask;
   }
 
   String districtName(String pcode, String fallback, bool isBn) {

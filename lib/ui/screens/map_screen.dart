@@ -29,6 +29,7 @@ class _MapScreenState extends State<MapScreen> {
   List<DivisionGeo> _divisions = const [];
   List<List<LatLng>> _rivers = const [];
   List<RiverLabelGeo> _riverLabels = const [];
+  MaskGeo? _mask;
   List<AssetNearResult> _nearbyShelters = const [];
 
   @override
@@ -44,14 +45,21 @@ class _MapScreenState extends State<MapScreen> {
         geo.loadDivisions(),
         geo.loadRivers(),
         geo.loadRiverLabels(),
+        geo.loadMask(),
       ]);
       if (mounted) {
+        final seenRivers = <String>{};
+        final dedupedLabels = <RiverLabelGeo>[];
+        for (final r in (results[2] as List<RiverLabelGeo>)) {
+          if (r.rank == 1 && seenRivers.add(r.en)) {
+            dedupedLabels.add(r);
+          }
+        }
         setState(() {
           _divisions = results[0] as List<DivisionGeo>;
           _rivers = results[1] as List<List<LatLng>>;
-          _riverLabels = (results[2] as List<RiverLabelGeo>)
-              .where((r) => r.rank == 1)
-              .toList();
+          _riverLabels = dedupedLabels;
+          _mask = results[3] as MaskGeo?;
         });
       }
     } catch (_) {}
@@ -219,10 +227,16 @@ class _MapScreenState extends State<MapScreen> {
               minZoom: 5.5,
               maxZoom: 16.0,
               backgroundColor: RokkhaColors.page,
+              cameraConstraint: CameraConstraint.contain(
+                bounds: LatLngBounds(
+                  const LatLng(20.0, 87.5),
+                  const LatLng(27.2, 93.2),
+                ),
+              ),
               onTap: _handleMapTap,
             ),
             children: [
-              // Soft muted OpenStreetMap base layer matching website look
+              // Soft muted OpenStreetMap base layer inside Bangladesh
               TileLayer(
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.rokkha.rokkha_mobile',
@@ -232,6 +246,18 @@ class _MapScreenState extends State<MapScreen> {
                   child: tileWidget,
                 ),
               ),
+
+              // Mask out everything outside Bangladesh borders
+              if (_mask != null)
+                PolygonLayer(
+                  polygons: [
+                    Polygon(
+                      points: _mask!.outer,
+                      holePointsList: _mask!.holes,
+                      color: RokkhaColors.page,
+                    ),
+                  ],
+                ),
 
               // 64 District Polygons
               PolygonLayer(
