@@ -321,8 +321,18 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       appBar: AppBar(
         toolbarHeight: 60,
         backgroundColor: RokkhaColors.page,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         centerTitle: false,
         titleSpacing: 14,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: RokkhaColors.border,
+          ),
+        ),
         title: Image.asset(
           'assets/images/logo.png',
           height: 36,
