@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'package:rokkha_mobile/core/utils/formatters.dart';
 import 'package:rokkha_mobile/data/models/alert.dart';
+import 'package:rokkha_mobile/data/models/family_chat.dart';
 import 'package:rokkha_mobile/data/models/geospatial.dart';
 import 'package:rokkha_mobile/data/models/prediction.dart';
 import 'package:rokkha_mobile/data/services/geo_data_service.dart';
@@ -72,6 +73,39 @@ void main() {
       expect(check.district?.name, 'Dhaka');
       expect(check.cell?.timesFlooded, 1);
     });
+    test('parses FamilyGroup and ActiveSosRecord', () {
+      final group = FamilyGroup.fromJson({
+        'id': 'g1',
+        'name': 'Rahman Family',
+        'created_by': 'u1',
+        'invite_code': 'RK-ABC123',
+        'stream_channel_type': 'messaging',
+        'stream_channel_id': 'family_g1',
+        'my_role': 'admin',
+        'members': [
+          {'user_id': 'u1', 'name': 'Alice', 'role': 'admin'},
+        ],
+      });
+      expect(group.cid, 'messaging:family_g1');
+      expect(group.isAdmin, isTrue);
+      expect(group.members.length, 1);
+
+      final sos = ActiveSosRecord.fromJson({
+        'id': 's1',
+        'user_id': 'u1',
+        'user_name': 'Alice',
+        'is_mine': true,
+        'sos_state': 'ACTIVE',
+        'location_label': 'Dhaka (23.81030, 90.41250)',
+        'location': {
+          'type': 'Point',
+          'coordinates': [90.4125, 23.8103],
+        },
+      });
+      expect(sos.hasCoordinates, isTrue);
+      expect(sos.lat, 23.8103);
+      expect(sos.lng, 90.4125);
+    });
   });
 
   group('GeoDataService', () {
@@ -90,9 +124,11 @@ void main() {
     await tester.pumpWidget(const RokkhaApp());
     await tester.pump();
 
-    expect(find.text('Rokkha'), findsOneWidget);
-    expect(find.text('বাংলা'), findsOneWidget);
+    expect(find.text('বাং / EN'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
     expect(find.text('Map'), findsOneWidget);
-    expect(find.text('Warnings'), findsOneWidget);
+    expect(find.text('SOS'), findsOneWidget);
+    expect(find.text('Family'), findsOneWidget);
+    expect(find.text('Shelters'), findsOneWidget);
   });
 }
