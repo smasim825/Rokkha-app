@@ -326,10 +326,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         centerTitle: false,
         titleSpacing: 14,
         bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(2),
+          preferredSize: Size.fromHeight(1),
           child: Divider(
-            height: 2,
-            thickness: 2,
+            height: 1,
+            thickness: 1,
             color: RokkhaColors.brand,
           ),
         ),
