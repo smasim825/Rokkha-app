@@ -573,30 +573,9 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _HotlinePill(
-                          number: '999',
-                          label:
-                              isBn ? 'জাতীয় জরুরি সেবা' : 'National Emergency',
-                          isBn: isBn,
-                          onTap: () => _dial('999'),
-                        ),
-                        _HotlinePill(
-                          number: '1090',
-                          label: isBn ? 'দুর্যোগ আগাম বার্তা' : 'Early Warning',
-                          isBn: isBn,
-                          onTap: () => _dial('1090'),
-                        ),
-                        _HotlinePill(
-                          number: '333',
-                          label: isBn ? 'সরকারি তথ্য সেবা' : 'Citizen Info',
-                          isBn: isBn,
-                          onTap: () => _dial('333'),
-                        ),
-                      ],
+                    _EmergencyHotlinesRow(
+                      isBn: isBn,
+                      onDial: _dial,
                     ),
                     const Divider(height: 24),
                     Row(
@@ -681,17 +660,126 @@ class _DotStat extends StatelessWidget {
   }
 }
 
+class _EmergencyHotlinesRow extends StatefulWidget {
+  const _EmergencyHotlinesRow({
+    required this.isBn,
+    required this.onDial,
+  });
+
+  final bool isBn;
+  final Future<void> Function(String tel) onDial;
+
+  @override
+  State<_EmergencyHotlinesRow> createState() => _EmergencyHotlinesRowState();
+}
+
+class _EmergencyHotlinesRowState extends State<_EmergencyHotlinesRow> {
+  String? _selectedNumber;
+
+  @override
+  Widget build(BuildContext context) {
+    final isBn = widget.isBn;
+    final items = [
+      (
+        number: '999',
+        label: isBn ? 'জাতীয় জরুরি সেবা' : 'National Emergency',
+      ),
+      (
+        number: '1090',
+        label: isBn ? 'দুর্যোগ আগাম বার্তা' : 'Early Warning',
+      ),
+      (
+        number: '333',
+        label: isBn ? 'সরকারি তথ্য সেবা' : 'Citizen Info',
+      ),
+    ];
+
+    final selected = items.where((e) => e.number == _selectedNumber).firstOrNull;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            for (int i = 0; i < items.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: _HotlinePill(
+                  number: items[i].number,
+                  isBn: isBn,
+                  selected: items[i].number == _selectedNumber,
+                  onTap: () {
+                    setState(() {
+                      _selectedNumber =
+                          _selectedNumber == items[i].number
+                              ? null
+                              : items[i].number;
+                    });
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (selected != null) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: RokkhaColors.brandSoft,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: RokkhaColors.border),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${Formatters.numStr(selected.number, isBn)} — ${selected.label}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: RokkhaColors.forestDeep,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: RokkhaColors.brand,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 8),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => widget.onDial(selected.number),
+                  icon: const Icon(Icons.call, size: 14),
+                  label: Text(
+                    isBn ? 'কল করুন' : 'Call',
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _HotlinePill extends StatelessWidget {
   const _HotlinePill({
     required this.number,
-    required this.label,
     required this.isBn,
+    required this.selected,
     required this.onTap,
   });
 
   final String number;
-  final String label;
   final bool isBn;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
@@ -700,31 +788,29 @@ class _HotlinePill extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: BoxDecoration(
-          color: RokkhaColors.brandSoft,
+          color: selected ? RokkhaColors.forestDeep : RokkhaColors.brandSoft,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: RokkhaColors.border),
+          border: Border.all(
+            color: selected ? RokkhaColors.forestDeep : RokkhaColors.border,
+          ),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.phone, size: 14, color: RokkhaColors.forestDeep),
-            const SizedBox(width: 6),
+            Icon(
+              Icons.phone,
+              size: 14,
+              color: selected ? Colors.white : RokkhaColors.forestDeep,
+            ),
+            const SizedBox(width: 5),
             Text(
               Formatters.numStr(number, isBn),
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 13,
-                color: RokkhaColors.forestDeep,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              '($label)',
-              style: const TextStyle(
-                fontSize: 11.5,
-                color: RokkhaColors.ink,
+                fontSize: 13.5,
+                color: selected ? Colors.white : RokkhaColors.forestDeep,
               ),
             ),
           ],
