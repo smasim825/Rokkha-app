@@ -65,13 +65,13 @@ class _MapScreenState extends State<MapScreen> {
     } catch (_) {}
   }
 
-  Color _colorForDistrict(DistrictGeo d, AppState state) {
+  Color _fillColorForDistrict(DistrictGeo d, AppState state) {
     final pred = state.predictionByPcode[d.pcode];
     return switch (pred?.alertLevel) {
-      'alert' => RokkhaColors.riskAlert,
-      'watch' => RokkhaColors.riskWatch,
-      'none' => RokkhaColors.riskLow,
-      _ => RokkhaColors.riskUnknown,
+      'alert' => RokkhaColors.riskAlert.withAlpha(115),
+      'watch' => RokkhaColors.riskWatch.withAlpha(105),
+      'none' => RokkhaColors.riskLow.withAlpha(45),
+      _ => RokkhaColors.riskUnknown.withAlpha(20),
     };
   }
 
@@ -236,15 +236,11 @@ class _MapScreenState extends State<MapScreen> {
               onTap: _handleMapTap,
             ),
             children: [
-              // Soft muted OpenStreetMap base layer inside Bangladesh
+              // Crisp OpenStreetMap base layer inside Bangladesh
               TileLayer(
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.rokkha.rokkha_mobile',
                 maxZoom: 18,
-                tileBuilder: (context, tileWidget, tile) => Opacity(
-                  opacity: 0.45,
-                  child: tileWidget,
-                ),
               ),
 
               // Mask out everything outside Bangladesh borders
@@ -259,16 +255,16 @@ class _MapScreenState extends State<MapScreen> {
                   ],
                 ),
 
-              // 64 District Polygons
+              // 64 District Polygons (translucent tints so OSM locations stay clear)
               PolygonLayer(
                 polygons: [
                   for (final d in state.districts)
                     for (final ring in d.polygons)
                       Polygon(
                         points: ring,
-                        color: _colorForDistrict(d, state).withAlpha(185),
-                        borderColor: RokkhaColors.forestDeep.withAlpha(110),
-                        borderStrokeWidth: 0.8,
+                        color: _fillColorForDistrict(d, state),
+                        borderColor: RokkhaColors.forestDeep.withAlpha(140),
+                        borderStrokeWidth: 0.9,
                       ),
                 ],
               ),
