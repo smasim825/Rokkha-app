@@ -82,6 +82,43 @@ class AppShell extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: RokkhaColors.dangerAccent,
                 ),
+                onPressed: state.isSosBusy
+                    ? null
+                    : () async {
+                        Navigator.pop(ctx);
+                        try {
+                          await state.activateSos();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(isBn
+                                    ? 'জরুরি SOS পাঠানো হয়েছে ও পরিবারকে জানানো হয়েছে।'
+                                    : 'SOS activated and family notified.'),
+                                backgroundColor: RokkhaColors.dangerAccent,
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('SOS request failed: $e'),
+                                backgroundColor: RokkhaColors.dangerAccent,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                icon: const Icon(Icons.sos_rounded),
+                label: Text(isBn
+                    ? 'লাইভ SOS পাঠান ও পরিবারকে জানান'
+                    : 'Send Live SOS & Alert Family'),
+              ),
+              const SizedBox(height: 8),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: RokkhaColors.forestDeep,
+                ),
                 onPressed: () => _dial('999'),
                 icon: const Icon(Icons.call),
                 label: Text(isBn

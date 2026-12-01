@@ -1,41 +1,12 @@
-import 'dart:convert';
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/rokkha_theme.dart';
+import '../../data/models/family_chat.dart';
 import '../../state/app_state.dart';
-
-class _FamilyMessage {
-  const _FamilyMessage({
-    required this.sender,
-    required this.text,
-    required this.time,
-    this.isSystem = false,
-  });
-
-  final String sender;
-  final String text;
-  final String time;
-  final bool isSystem;
-
-  Map<String, dynamic> toJson() => {
-        'sender': sender,
-        'text': text,
-        'time': time,
-        'isSystem': isSystem,
-      };
-
-  factory _FamilyMessage.fromJson(Map<String, dynamic> json) => _FamilyMessage(
-        sender: json['sender'] as String? ?? 'Member',
-        text: json['text'] as String? ?? '',
-        time: json['time'] as String? ?? '',
-        isSystem: json['isSystem'] == true,
-      );
-}
+import 'account_screen.dart';
+import 'chat_channel_screen.dart';
 
 class FamilyScreen extends StatefulWidget {
   const FamilyScreen({super.key});
@@ -45,492 +16,684 @@ class FamilyScreen extends StatefulWidget {
 }
 
 class _FamilyScreenState extends State<FamilyScreen> {
-  static const _groupKey = 'rokkha_family_group';
-
-  String? _groupName;
-  String? _inviteCode;
-  String? _myLastLocation;
-  bool _updatingLoc = false;
-  List<_FamilyMessage> _messages = const [];
-
-  final _createNameCtrl = TextEditingController();
-  final _joinCodeCtrl = TextEditingController();
-  final _msgCtrl = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _loadSavedGroup();
-  }
-
-  @override
-  void dispose() {
-    _createNameCtrl.dispose();
-    _joinCodeCtrl.dispose();
-    _msgCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadSavedGroup() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_groupKey);
-    if (raw == null) return;
+  Future<void> _openCreateGroupDialog(AppState state) async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: RokkhaColors.surface,
+        title: Text(state.isBn ? 'পরিবার গ্রুপ তৈরি করুন' : 'Create Family Group'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: state.isBn ? 'গ্রুপের নাম' : 'Group Name',
+            hintText: state.isBn ? 'যেমন: আমাদের পরিবার' : 'e.g. Rahman Family',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(state.isBn ? 'বাতিল' : 'Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: Text(state.isBn ? 'তৈরি করুন' : 'Create'),
+          ),
+        ],
+      ),
+    );
+    if (name == null || name.isEmpty) return;
     try {
-      final data = jsonDecode(raw) as Map<String, dynamic>;
-      if (!mounted) return;
-      setState(() {
-        _groupName = data['name'] as String?;
-        _inviteCode = data['code'] as String?;
-        _myLastLocation = data['lastLocation'] as String?;
-        _messages = (data['messages'] as List<dynamic>? ?? const [])
-            .map((e) => _FamilyMessage.fromJson(e as Map<String, dynamic>))
-            .toList();
-      });
-    } catch (_) {}
+      await state.familyChat.createGroup(name);
+      await state.refreshFamilyAndChat();
+    } catch (e) {
+      _showError(e.toString());
+    }
   }
 
-  Future<void> _persistGroup() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (_groupName == null) {
-      await prefs.remove(_groupKey);
-      return;
+  Future<void> _openJoinByCodeDialog(AppState state) async {
+    final controller = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: RokkhaColors.surface,
+        title: Text(state.isBn ? 'কোড দিয়ে যোগ দিন' : 'Join by Invite Code'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(
+            labelText: 'Invite Code',
+            hintText: 'RK-XXXXXX',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(state.isBn ? 'বাতিল' : 'Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: Text(state.isBn ? 'যোগ দিন' : 'Join'),
+          ),
+        ],
+      ),
+    );
+    if (code == null || code.isEmpty) return;
+    try {
+      await state.familyChat.joinByCode(code);
+      await state.refreshFamilyAndChat();
+    } catch (e) {
+      _showError(e.toString());
     }
-    await prefs.setString(
-      _groupKey,
-      jsonEncode({
-        'name': _groupName,
-        'code': _inviteCode,
-        'lastLocation': _myLastLocation,
-        'messages': _messages.map((m) => m.toJson()).toList(),
-      }),
+  }
+
+  Future<void> _openStartDmDialog(AppState state) async {
+    final controller = TextEditingController();
+    final email = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: RokkhaColors.surface,
+        title: Text(state.isBn ? '১-টু-১ চ্যাট শুরু করুন' : 'Start 1-on-1 Chat'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.emailAddress,
+          decoration: InputDecoration(
+            labelText: state.isBn ? 'রক্ষা অ্যাকাউন্ট ইমেইল' : 'Rokkha User Email',
+            hintText: 'member@example.com',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(state.isBn ? 'বাতিল' : 'Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: Text(state.isBn ? 'চ্যাট খুলুন' : 'Open Chat'),
+          ),
+        ],
+      ),
+    );
+    if (email == null || email.isEmpty) return;
+    try {
+      final dm = await state.familyChat.startDirectMessage(email: email);
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ChatChannelScreen(
+            channelType: dm.channelType,
+            channelId: dm.channelId,
+            title: dm.targetUserName,
+            memberIds: [state.currentUser!.id, dm.targetUserId],
+          ),
+        ),
+      );
+    } catch (e) {
+      _showError(e.toString());
+    }
+  }
+
+  void _openGroupSettings(AppState state, FamilyGroup group) {
+    final emailCtrl = TextEditingController();
+    final renameCtrl = TextEditingController(text: group.name);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: RokkhaColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          MediaQuery.of(ctx).viewInsets.bottom + 24,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      group.name,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: RokkhaColors.forestDeep,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: RokkhaColors.brandSoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.vpn_key_outlined,
+                        color: RokkhaColors.forest, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Invite Code: ${group.inviteCode}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: RokkhaColors.forestDeep,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: group.inviteCode));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Invite code copied')),
+                        );
+                      },
+                      child: const Text('Copy'),
+                    ),
+                  ],
+                ),
+              ),
+              if (group.isAdmin) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: renameCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Rename Group',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: () async {
+                        final newName = renameCtrl.text.trim();
+                        if (newName.isEmpty) return;
+                        try {
+                          await state.familyChat
+                              .updateGroup(group.id, name: newName);
+                          await state.refreshFamilyAndChat();
+                          if (ctx.mounted) Navigator.pop(ctx);
+                        } catch (e) {
+                          _showError(e.toString());
+                        }
+                      },
+                      child: const Text('Save'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: emailCtrl,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                          labelText: 'Invite member by email',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: () async {
+                        final em = emailCtrl.text.trim();
+                        if (em.isEmpty) return;
+                        try {
+                          await state.familyChat.inviteByEmail(group.id, em);
+                          emailCtrl.clear();
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Invitation sent')),
+                            );
+                          }
+                        } catch (e) {
+                          _showError(e.toString());
+                        }
+                      },
+                      child: const Text('Invite'),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 16),
+              Text(
+                'Members (${group.members.length})',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: RokkhaColors.forestDeep,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ...group.members.map(
+                (m) => ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                    backgroundColor: RokkhaColors.brandSoft,
+                    child: Text(
+                      m.name.isNotEmpty ? m.name[0].toUpperCase() : 'R',
+                      style: const TextStyle(
+                        color: RokkhaColors.forestDeep,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  title: Text(m.name),
+                  subtitle: Text(m.role.toUpperCase(),
+                      style: const TextStyle(fontSize: 11)),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (m.userId != state.currentUser?.id)
+                        IconButton(
+                          tooltip: 'Direct Message',
+                          icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                          onPressed: () async {
+                            Navigator.pop(ctx);
+                            try {
+                              final dm = await state.familyChat
+                                  .startDirectMessage(targetUserId: m.userId);
+                              if (!mounted) return;
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => ChatChannelScreen(
+                                    channelType: dm.channelType,
+                                    channelId: dm.channelId,
+                                    title: dm.targetUserName,
+                                    memberIds: [
+                                      state.currentUser!.id,
+                                      dm.targetUserId,
+                                    ],
+                                  ),
+                                ),
+                              );
+                            } catch (e) {
+                              _showError(e.toString());
+                            }
+                          },
+                        ),
+                      if (group.isAdmin && m.userId != state.currentUser?.id)
+                        IconButton(
+                          tooltip: 'Remove member',
+                          icon: const Icon(Icons.person_remove_outlined,
+                              color: RokkhaColors.dangerAccent, size: 18),
+                          onPressed: () async {
+                            try {
+                              await state.familyChat
+                                  .removeMember(group.id, m.userId);
+                              await state.refreshFamilyAndChat();
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            } catch (e) {
+                              _showError(e.toString());
+                            }
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: RokkhaColors.dangerAccent,
+                  side: const BorderSide(color: RokkhaColors.dangerAccent),
+                ),
+                onPressed: () async {
+                  try {
+                    await state.familyChat.leaveGroup(group.id);
+                    await state.refreshFamilyAndChat();
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  } catch (e) {
+                    _showError(e.toString());
+                  }
+                },
+                icon: const Icon(Icons.exit_to_app),
+                label: Text(state.isBn ? 'গ্রুপ ত্যাগ করুন' : 'Leave Group'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
-  String _nowLabel() {
-    final now = DateTime.now();
-    final h = now.hour.toString().padLeft(2, '0');
-    final m = now.minute.toString().padLeft(2, '0');
-    return '$h:$m';
-  }
-
-  Future<void> _createGroup(bool isBn) async {
-    final name = _createNameCtrl.text.trim();
-    if (name.isEmpty) return;
-    final rng = Random();
-    final code = 'RKK-${1000 + rng.nextInt(9000)}';
-    setState(() {
-      _groupName = name;
-      _inviteCode = code;
-      _messages = [
-        _FamilyMessage(
-          sender: 'System',
-          text: isBn
-              ? 'গ্রুপ "$name" তৈরি হয়েছে। কোড: $code'
-              : 'Group "$name" created. Share code $code with family.',
-          time: _nowLabel(),
-          isSystem: true,
-        ),
-      ];
-    });
-    _createNameCtrl.clear();
-    await _persistGroup();
-  }
-
-  Future<void> _joinGroup(bool isBn) async {
-    final code = _joinCodeCtrl.text.trim().toUpperCase();
-    if (code.isEmpty) return;
-    setState(() {
-      _groupName = isBn ? 'পরিবার নিরাপত্তা গ্রুপ' : 'Family Safety Group';
-      _inviteCode = code;
-      _messages = [
-        _FamilyMessage(
-          sender: 'System',
-          text: isBn
-              ? 'কোড $code দিয়ে গ্রুপে যোগ দিয়েছেন।'
-              : 'Joined family group using code $code.',
-          time: _nowLabel(),
-          isSystem: true,
-        ),
-      ];
-    });
-    _joinCodeCtrl.clear();
-    await _persistGroup();
-  }
-
-  Future<void> _updateMyLocation(bool isBn) async {
-    setState(() => _updatingLoc = true);
-    final state = context.read<AppState>();
-    final sender = state.currentUser?.name ?? (isBn ? 'আমি' : 'Me');
-    try {
-      final loc = await state.location.getCurrentLocation();
-      final coords =
-          '${loc.lat.toStringAsFixed(4)}, ${loc.lng.toStringAsFixed(4)}';
-      if (!mounted) return;
-      setState(() {
-        _myLastLocation = coords;
-        _messages = [
-          ..._messages,
-          _FamilyMessage(
-            sender: sender,
-            text: isBn
-                ? 'অবস্থান আপডেট (নিরাপদ): $coords'
-                : 'Location updated (Safe): $coords',
-            time: _nowLabel(),
-          ),
-        ];
-        _updatingLoc = false;
-      });
-      await _persistGroup();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _updatingLoc = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
-    }
-  }
-
-  Future<void> _sendMessage(bool isBn) async {
-    final text = _msgCtrl.text.trim();
-    if (text.isEmpty) return;
-    final sender =
-        context.read<AppState>().currentUser?.name ?? (isBn ? 'আমি' : 'Me');
-    setState(() {
-      _messages = [
-        ..._messages,
-        _FamilyMessage(sender: sender, text: text, time: _nowLabel()),
-      ];
-    });
-    _msgCtrl.clear();
-    await _persistGroup();
-  }
-
-  Future<void> _leaveGroup() async {
-    setState(() {
-      _groupName = null;
-      _inviteCode = null;
-      _myLastLocation = null;
-      _messages = const [];
-    });
-    await _persistGroup();
+  void _showError(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: RokkhaColors.dangerAccent,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isBn = context.watch<AppState>().isBn;
+    final state = context.watch<AppState>();
+    final isBn = state.isBn;
+    final user = state.currentUser;
 
-    if (_groupName == null) {
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
+    if (user == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Container(
+            padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: RokkhaColors.forestDeep,
+              color: RokkhaColors.surface,
               borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: RokkhaColors.border),
             ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
+                const CircleAvatar(
+                  radius: 28,
+                  backgroundColor: RokkhaColors.brandSoft,
+                  child: Icon(Icons.groups_rounded,
+                      size: 30, color: RokkhaColors.forest),
+                ),
+                const SizedBox(height: 14),
                 Text(
-                  isBn ? 'পরিবার নিরাপত্তা ও চ্যাট' : 'Family Safety & Chat',
+                  isBn ? 'পরিবার ও জরুরি চ্যাট' : 'Family Chat & SOS Coordination',
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
+                    fontSize: 18,
                     fontWeight: FontWeight.w800,
+                    color: RokkhaColors.forestDeep,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Text(
                   isBn
-                      ? 'পরিবারের সদস্যদের সাথে গ্রুপ তৈরি করুন বা যোগ দিন এবং বন্যার সময় লাইভ অবস্থান শেয়ার করুন।'
-                      : 'Create or join a family group to share your live location and check in during floods.',
-                  style: const TextStyle(
-                    color: RokkhaColors.mist,
-                    fontSize: 13,
-                  ),
+                      ? 'পরিবার গ্রুপ তৈরি করতে, অবস্থান শেয়ার করতে এবং রিয়েল-টাইম SOS সতর্কতা পেতে সাইন ইন করুন।'
+                      : 'Sign in to create family groups, chat in real time, share your location, and receive instant SOS alerts.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: RokkhaColors.muted, height: 1.4),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) => const AccountScreen()),
+                    );
+                  },
+                  icon: const Icon(Icons.login_rounded),
+                  label: Text(isBn ? 'সাইন ইন / নিবন্ধন' : 'Sign In / Register'),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
-
-          // Create Group Card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    isBn ? 'নতুন পরিবার গ্রুপ তৈরি করুন' : 'Create a Family Group',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: RokkhaColors.forestDeep,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _createNameCtrl,
-                    decoration: InputDecoration(
-                      labelText: isBn
-                          ? 'গ্রুপের নাম (যেমন: আমাদের পরিবার)'
-                          : 'Group Name (e.g. Rahman Family)',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: RokkhaColors.brand,
-                    ),
-                    onPressed: () => _createGroup(isBn),
-                    icon: const Icon(Icons.group_add_outlined, size: 18),
-                    label: Text(isBn ? 'গ্রুপ তৈরি করুন' : 'Create Group'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // Join Group Card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    isBn ? 'কোড দিয়ে গ্রুপে যোগ দিন' : 'Join Existing Group',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: RokkhaColors.forestDeep,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _joinCodeCtrl,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: InputDecoration(
-                      labelText: isBn
-                          ? 'আমন্ত্রণ কোড (যেমন: RKK-4821)'
-                          : 'Invite Code (e.g. RKK-4821)',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: () => _joinGroup(isBn),
-                    icon: const Icon(Icons.login, size: 18),
-                    label: Text(isBn ? 'যোগ দিন' : 'Join Group'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+        ),
       );
     }
 
-    // Active Family Group View
-    return Column(
-      children: [
-        // Group Header + Share Code + Update Location
-        Container(
-          margin: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: RokkhaColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: RokkhaColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return RefreshIndicator(
+      color: RokkhaColors.forest,
+      onRefresh: state.refreshFamilyAndChat,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _groupName!,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isBn ? 'পরিবার ও চ্যাট' : 'Family & Chat',
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: RokkhaColors.forestDeep,
+                      ),
+                    ),
+                    Text(
+                      state.streamChat.isConnected
+                          ? (isBn ? 'রিয়েল-টাইম চ্যাট সংযুক্ত' : 'Real-time chat connected')
+                          : (isBn ? 'সিঙ্ক হচ্ছে...' : 'Connecting to chat...'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: RokkhaColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: isBn ? '১-টু-১ চ্যাট' : 'Direct Message',
+                onPressed: () => _openStartDmDialog(state),
+                icon: const Icon(Icons.person_search_outlined,
+                    color: RokkhaColors.forestDeep),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => _openCreateGroupDialog(state),
+                  icon: const Icon(Icons.group_add_outlined, size: 18),
+                  label: Text(isBn ? 'নতুন গ্রুপ' : 'Create Group'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _openJoinByCodeDialog(state),
+                  icon: const Icon(Icons.vpn_key_outlined, size: 18),
+                  label: Text(isBn ? 'কোড দিয়ে যোগ' : 'Join Code'),
+                ),
+              ),
+            ],
+          ),
+          if (state.invitations.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Text(
+              isBn ? 'পেন্ডিং আমন্ত্রণ' : 'Pending Invitations',
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: RokkhaColors.forestDeep,
+              ),
+            ),
+            const SizedBox(height: 8),
+            ...state.invitations.map(
+              (inv) => Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: RokkhaColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: RokkhaColors.border),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            inv.groupName,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: RokkhaColors.forestDeep,
+                            ),
+                          ),
+                          Text(
+                            'Invited by ${inv.invitedByName}',
+                            style: const TextStyle(
+                                fontSize: 12, color: RokkhaColors.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        await state.familyChat
+                            .respondInvitation(inv.id, accept: false);
+                        await state.refreshFamilyAndChat();
+                      },
+                      child: const Text('Reject'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () async {
+                        await state.familyChat
+                            .respondInvitation(inv.id, accept: true);
+                        await state.refreshFamilyAndChat();
+                      },
+                      child: const Text('Accept'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 18),
+          Text(
+            isBn ? 'আপনার পরিবার গ্রুপ' : 'Your Family Groups',
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              color: RokkhaColors.forestDeep,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (state.isFamilyLoading && state.familyGroups.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(
+                child: CircularProgressIndicator(color: RokkhaColors.forest),
+              ),
+            )
+          else if (state.familyGroups.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: RokkhaColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: RokkhaColors.border),
+              ),
+              child: Text(
+                isBn
+                    ? 'এখনও কোনো পরিবার গ্রুপ নেই। উপরে "নতুন গ্রুপ" বা "কোড দিয়ে যোগ" চাপুন।'
+                    : 'No family groups yet. Create one or join with an invite code above.',
+                style: const TextStyle(color: RokkhaColors.muted),
+              ),
+            )
+          else
+            ...state.familyGroups.map((group) {
+              final memberIds = group.members.map((m) => m.userId).toList();
+              final activeSos = state.activeSosForMembers(memberIds);
+              final hasSos = activeSos.isNotEmpty;
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: hasSos ? RokkhaColors.dangerSoft : RokkhaColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: hasSos
+                        ? RokkhaColors.dangerAccent
+                        : RokkhaColors.border,
+                    width: hasSos ? 1.5 : 1,
+                  ),
+                ),
+                child: ListTile(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  leading: CircleAvatar(
+                    backgroundColor: hasSos
+                        ? RokkhaColors.dangerAccent
+                        : RokkhaColors.brandSoft,
+                    child: Icon(
+                      hasSos ? Icons.sos_rounded : Icons.groups_rounded,
+                      color: hasSos ? Colors.white : RokkhaColors.forest,
+                    ),
+                  ),
+                  title: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          group.name,
                           style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: RokkhaColors.forestDeep,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        GestureDetector(
-                          onTap: () {
-                            Clipboard.setData(
-                                ClipboardData(text: _inviteCode ?? ''));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(isBn
-                                    ? 'কোড কপি হয়েছে: $_inviteCode'
-                                    : 'Copied invite code: $_inviteCode'),
-                              ),
-                            );
-                          },
-                          child: Text(
-                            '${isBn ? "কোড" : "Invite Code"}: $_inviteCode (${isBn ? "কপি" : "tap to copy"})',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: RokkhaColors.brand,
+                      ),
+                      if (hasSos)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: RokkhaColors.dangerAccent,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Text(
+                            'SOS ACTIVE',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: isBn ? 'গ্রুপ ছাড়ুন' : 'Leave group',
-                    icon: const Icon(Icons.logout,
-                        size: 20, color: RokkhaColors.danger),
-                    onPressed: _leaveGroup,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: RokkhaColors.brand,
-                        minimumSize: const Size(0, 42),
-                      ),
-                      onPressed:
-                          _updatingLoc ? null : () => _updateMyLocation(isBn),
-                      icon: _updatingLoc
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Icon(Icons.my_location, size: 16),
-                      label: Text(
-                        isBn
-                            ? 'আমার অবস্থান আপডেট করুন'
-                            : 'Update My Location',
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (_myLastLocation != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  '${isBn ? "সর্বশেষ অবস্থান" : "Last shared"}: $_myLastLocation',
-                  style: const TextStyle(
-                      fontSize: 11.5, color: RokkhaColors.muted),
-                ),
-              ],
-            ],
-          ),
-        ),
-
-        // Chat Messages
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
-            itemCount: _messages.length,
-            itemBuilder: (_, i) {
-              final m = _messages[i];
-              if (m.isSystem) {
-                return Center(
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(vertical: 6),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: RokkhaColors.limestone,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      m.text,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          fontSize: 11.5, color: RokkhaColors.muted),
-                    ),
-                  ),
-                );
-              }
-              return Align(
-                alignment: Alignment.centerRight,
-                child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 4),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: RokkhaColors.brandSoft,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                        color: RokkhaColors.brand.withAlpha(55)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '${m.sender} · ${m.time}',
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          color: RokkhaColors.brandStrong,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        m.text,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          color: RokkhaColors.forestDeep,
-                        ),
-                      ),
                     ],
                   ),
+                  subtitle: Text(
+                    hasSos
+                        ? '${activeSos.first.userName} needs help • ${group.members.length} members'
+                        : '${group.members.length} members • Code: ${group.inviteCode}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: hasSos
+                          ? RokkhaColors.dangerAccent
+                          : RokkhaColors.muted,
+                    ),
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.settings_outlined,
+                        color: RokkhaColors.forestDeep),
+                    onPressed: () => _openGroupSettings(state, group),
+                  ),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => ChatChannelScreen(
+                          channelType: group.streamChannelType,
+                          channelId: group.streamChannelId,
+                          title: group.name,
+                          memberIds: memberIds,
+                          group: group,
+                        ),
+                      ),
+                    );
+                  },
                 ),
               );
-            },
-          ),
-        ),
-
-        // Chat Input Bar (cleared above notched SOS navbar)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 4, 14, 104),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _msgCtrl,
-                  decoration: InputDecoration(
-                    hintText: isBn
-                        ? 'পরিবারকে বার্তা লিখুন...'
-                        : 'Message your family...',
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
-                  ),
-                  onSubmitted: (_) => _sendMessage(isBn),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                style: IconButton.styleFrom(
-                  backgroundColor: RokkhaColors.forestDeep,
-                ),
-                onPressed: () => _sendMessage(isBn),
-                icon: const Icon(Icons.send, size: 18, color: Colors.white),
-              ),
-            ],
-          ),
-        ),
-      ],
+            }),
+        ],
+      ),
     );
   }
 }

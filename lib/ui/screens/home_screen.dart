@@ -6,6 +6,7 @@ import '../../core/theme/rokkha_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/sos_banner.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.onOpenAccount});
@@ -40,6 +41,41 @@ class HomeScreen extends StatelessWidget {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
+          if (state.myActiveSos != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: ActiveSosEmergencyBanner(
+                sos: state.myActiveSos!,
+                isBusy: state.isSosBusy,
+                isBn: isBn,
+                onMarkSafe: () async {
+                  final ok = await showConfirmSafeDialog(context, isBn: isBn);
+                  if (!ok) return;
+                  try {
+                    await state.resolveMySos(state.myActiveSos!.id);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(isBn
+                              ? 'আপনাকে নিরাপদ হিসেবে চিহ্নিত করা হয়েছে।'
+                              : 'Marked as safe. Emergency resolved.'),
+                          backgroundColor: RokkhaColors.brand,
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Could not resolve SOS (kept active): $e'),
+                          backgroundColor: RokkhaColors.dangerAccent,
+                        ),
+                      );
+                    }
+                  }
+                },
+              ),
+            ),
           // ── 1. WEBSITE-MATCHED HERO SECTION ──
           Container(
             color: RokkhaColors.page,

@@ -1,17 +1,38 @@
-# rokkha_mobile
+# Rokkha Mobile (`rokkha_mobile`)
 
-A new Flutter project.
+Flutter mobile application for **Rokkha (রক্ষা)** — Bangladesh flood detection, family coordination, real-time Stream Chat, and SOS emergency response.
 
-## Getting Started
+## Features Implemented
 
-This project is a starting point for a Flutter application.
+- **Live Flood Map & Forecasts:** Bangladesh-only `flutter_map` view with districts, divisions, rivers, and AI flood forecasts.
+- **Family Management & Real-Time Chat (Stream Chat):**
+  - Create family groups, join by invite code (`RK-XXXXXX`), send/accept/reject invitations, manage members, and leave groups.
+  - 1-on-1 direct messaging and family group chats powered by `stream_chat_flutter`.
+  - Share live GPS location in chats.
+- **SOS Emergency & "I'M SAFE NOW":**
+  - Trigger live SOS from the bottom navbar SOS button, saving to FastAPI + MongoDB and broadcasting an emergency alert to authorized family Stream channels.
+  - Persistent red emergency banner on Home and inside relevant family chats (state driven by FastAPI `GET /api/v1/sos/active`).
+  - Owner-only **"I'M SAFE NOW"** resolution (`POST /api/v1/sos/{request_id}/resolve`) with confirmation dialog.
 
-A few resources to get you started if this is your first Flutter project:
+## Backend Environment Variables (`Rokkha/Backend/.env`)
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Never expose `STREAM_API_SECRET` in Flutter, Next.js, or Git. Configure these on the FastAPI backend:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```env
+MONGODB_URI=mongodb://127.0.0.1:27017
+MONGODB_DATABASE=climate_shield
+STREAM_API_KEY=your_stream_api_key
+STREAM_API_SECRET=your_stream_api_secret
+```
+
+## Running Locally
+
+1. Start FastAPI backend (`Rokkha/Backend`):
+   ```bash
+   uvicorn app.main:app --reload --port 8000
+   ```
+2. Run Flutter mobile app pointing at local or deployed backend:
+   ```bash
+   flutter pub get
+   flutter run --dart-define=ROKKHA_API_URL=http://127.0.0.1:8000/api/v1
+   ```

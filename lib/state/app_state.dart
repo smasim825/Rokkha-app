@@ -5,11 +5,14 @@ import '../core/i18n/app_strings.dart';
 import '../core/utils/formatters.dart';
 import '../data/models/alert.dart';
 import '../data/models/auth.dart';
+import '../data/models/family_chat.dart';
 import '../data/models/prediction.dart';
 import '../data/services/auth_service.dart';
+import '../data/services/family_chat_service.dart';
 import '../data/services/geo_data_service.dart';
 import '../data/services/location_service.dart';
 import '../data/services/rokkha_api_service.dart';
+import '../data/services/stream_chat_service.dart';
 
 class AppState extends ChangeNotifier {
   AppState({
@@ -17,10 +20,14 @@ class AppState extends ChangeNotifier {
     AuthService? auth,
     GeoDataService? geo,
     LocationService? location,
+    FamilyChatService? familyChat,
+    StreamChatService? streamChat,
   })  : api = api ?? RokkhaApiService(),
         auth = auth ?? AuthService(),
         geo = geo ?? GeoDataService(),
-        location = location ?? LocationService() {
+        location = location ?? LocationService(),
+        familyChat = familyChat ?? FamilyChatService(),
+        streamChat = streamChat ?? StreamChatService() {
     _targetDate = Formatters.dhakaToday();
   }
 
@@ -28,6 +35,8 @@ class AppState extends ChangeNotifier {
   final AuthService auth;
   final GeoDataService geo;
   final LocationService location;
+  final FamilyChatService familyChat;
+  final StreamChatService streamChat;
 
   static const _langPrefKey = 'rokkha_lang_bn';
 
@@ -75,6 +84,36 @@ class AppState extends ChangeNotifier {
   String? _pendingMapDistrictPcode;
   String? get pendingMapDistrictPcode => _pendingMapDistrictPcode;
 
+  List<FamilyGroup> _familyGroups = const [];
+  List<FamilyGroup> get familyGroups => _familyGroups;
+
+  List<FamilyInvitation> _invitations = const [];
+  List<FamilyInvitation> get invitations => _invitations;
+
+  List<ActiveSosRecord> _activeSosList = const [];
+  List<ActiveSosRecord> get activeSosList => _activeSosList;
+
+  bool _isFamilyLoading = false;
+  bool get isFamilyLoading => _isFamilyLoading;
+
+  String? _familyError;
+  String? get familyError => _familyError;
+
+  bool _isSosBusy = false;
+  bool get isSosBusy => _isSosBusy;
+
+  ActiveSosRecord? get myActiveSos {
+    for (final s in _activeSosList) {
+      if (s.isMine) return s;
+    }
+    return null;
+  }
+
+  List<ActiveSosRecord> activeSosForMembers(Iterable<String> memberIds) {
+    final ids = memberIds.toSet();
+    return _activeSosList.where((s) => ids.contains(s.userId)).toList();
+  }
+
   int get alertCount =>
       _alerts.where((a) => a.level == 'alert' || a.level == 'watch').length;
 
@@ -102,6 +141,9 @@ class AppState extends ChangeNotifier {
     _currentUser = await auth.getCurrentUser();
     if (_currentUser?.lat != null && _currentUser?.lng != null) {
       await refreshLocationReport();
+    }
+    if (_currentUser != null) {
+      await refreshFamilyAndChat();
     }
     notifyListeners();
   }
@@ -173,6 +215,7 @@ class AppState extends ChangeNotifier {
     if (_currentUser?.lat != null) {
       await refreshLocationReport();
     }
+    await refreshFamilyAndChat();
   }
 
   Future<void> register(String name, String email, String password) async {
@@ -182,12 +225,18 @@ class AppState extends ChangeNotifier {
       password: password,
     );
     notifyListeners();
+    await refreshFamilyAndChat();
   }
 
   Future<void> logout() async {
+    await streamChat.disconnect();
     await auth.logout();
     _currentUser = null;
     _locationReport = null;
+    _familyGroups = const [];
+    _invitations = const [];
+    _activeSosList = const [];
+    _familyError = null;
     notifyListeners();
   }
 
@@ -211,5 +260,96 @@ class AppState extends ChangeNotifier {
       _locationReport = await auth.getMyLocationReport(_targetDate);
       notifyListeners();
     } catch (_) {}
+  }
+
+  Future<void> refreshFamilyAndChat() async {
+    if (_currentUser == null) return;
+    _isFamilyLoading = true;
+    _familyError = null;
+    notifyListeners();
+
+    try {
+      final results = await Future.wait([
+        familyChat.listGroups(),
+        familyChat.listInvitations(),
+        familyChat.getActiveSos(),
+      ]);
+      _familyGroups = results[0] as List<FamilyGroup>;
+      _invitations = results[1] as List<FamilyInvitation>;
+      _activeSosList = results[2] as List<ActiveSosRecord>;
+
+      // Connect Stream Chat using server-issued token (never stores secret).
+      try {
+        final chatPayload = await familyChat.getChatToken();
+        await streamChat.connectWithPayload(chatPayload);
+      } catch (e) {
+        _familyError = e.toString();
+      }
+    } catch (e) {
+      _familyError = e.toString();
+    } finally {
+      _isFamilyLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshActiveSos() async {
+    if (_currentUser == null) return;
+    try {
+      _activeSosList = await familyChat.getActiveSos();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>> activateSos({String? note}) async {
+    _isSosBusy = true;
+    notifyListeners();
+    try {
+      double? lat;
+      double? lng;
+      double? accuracy;
+      try {
+        final pos = await location.getCurrentLocation();
+        lat = pos.lat;
+        lng = pos.lng;
+        accuracy = pos.accuracyMeters;
+      } catch (_) {
+        // Fallback to saved user coordinates if available; never invent coordinates.
+        lat = _currentUser?.lat;
+        lng = _currentUser?.lng;
+      }
+
+      String? fallbackPcode;
+      if (lat == null || lng == null) {
+        fallbackPcode = _districts.isNotEmpty ? _districts.first.pcode : 'BD3026';
+      }
+
+      final created = await familyChat.activateSos(
+        lat: lat,
+        lng: lng,
+        accuracyM: accuracy,
+        districtPcode: fallbackPcode,
+        contactName: _currentUser?.name,
+        note: note,
+      );
+      await refreshActiveSos();
+      return created;
+    } finally {
+      _isSosBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> resolveMySos(String requestId) async {
+    if (_isSosBusy) return;
+    _isSosBusy = true;
+    notifyListeners();
+    try {
+      await familyChat.resolveSosAsSafe(requestId);
+      await refreshActiveSos();
+    } finally {
+      _isSosBusy = false;
+      notifyListeners();
+    }
   }
 }
