@@ -30,7 +30,7 @@ class ChatNotificationService {
 
     try {
       await _plugin.initialize(
-        settings: const InitializationSettings(
+        const InitializationSettings(
           android: androidInit,
           iOS: darwinInit,
         ),
@@ -130,10 +130,10 @@ class ChatNotificationService {
 
     try {
       await _plugin.show(
-        id: notifId,
-        title: title,
-        body: body,
-        notificationDetails: details,
+        notifId,
+        title,
+        body,
+        details,
         payload: channelId,
       );
     } catch (_) {}
