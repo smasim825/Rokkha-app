@@ -935,6 +935,59 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ),
         ),
+        if (loggedIn) ...[
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: RokkhaColors.dangerAccent,
+                backgroundColor: RokkhaColors.dangerSoft,
+                side: const BorderSide(color: RokkhaColors.dangerAccent),
+                shape: const StadiumBorder(),
+              ),
+              icon: const Icon(Icons.logout_rounded),
+              label: Text(
+                isBn ? 'লগ আউট' : 'Log Out',
+                style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              onPressed: () async {
+                final confirmed = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: Text(isBn ? 'লগ আউট করবেন?' : 'Log out of Rokkha?'),
+                    content: Text(
+                      isBn
+                          ? 'আপনি যেকোনো সময় পুনরায় সাইন ইন করতে পারবেন।'
+                          : 'You can sign back in anytime with your account.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: Text(isBn ? 'বাতিল' : 'Cancel'),
+                      ),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: RokkhaColors.dangerAccent,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: Text(isBn ? 'লগ আউট' : 'Log Out'),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed == true && context.mounted) {
+                  await state.logout();
+                }
+              },
+            ),
+          ),
+        ],
       ],
     );
   }
