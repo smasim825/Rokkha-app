@@ -88,16 +88,16 @@ class HomeScreen extends StatelessWidget {
                 _HeroCarouselCard(isBn: isBn),
                 const SizedBox(height: 14),
 
-                // Primary & Secondary CTAs (matching reference pill cards)
+                // Primary & Secondary CTAs
                 Row(
                   children: [
                     Expanded(
                       child: Material(
                         color: RokkhaColors.forestDeep,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(16),
                         child: InkWell(
-                          onTap: () => state.setNavIndex(1),
-                          borderRadius: BorderRadius.circular(18),
+                          onTap: () => showRequestHelpSheet(context),
+                          borderRadius: BorderRadius.circular(16),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 13),
@@ -107,23 +107,23 @@ class HomeScreen extends StatelessWidget {
                                   width: 28,
                                   height: 28,
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withAlpha(32),
+                                    color: Colors.white.withAlpha(28),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: const Icon(Icons.map_outlined,
+                                  child: const Icon(Icons.shield_outlined,
                                       size: 16, color: Colors.white),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     isBn
-                                        ? 'লাইভ মানচিত্র'
-                                        : 'Explore Live Map',
+                                        ? 'জরুরি প্রোটোকল'
+                                        : 'Emergency Protocol',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       color: Colors.white,
-                                      fontSize: 13,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
@@ -140,15 +140,15 @@ class HomeScreen extends StatelessWidget {
                     Expanded(
                       child: Material(
                         color: RokkhaColors.surface,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(16),
                         child: InkWell(
-                          onTap: () => showRequestHelpSheet(context),
-                          borderRadius: BorderRadius.circular(18),
+                          onTap: () => state.setNavIndex(3),
+                          borderRadius: BorderRadius.circular(16),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 12, vertical: 13),
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: BorderRadius.circular(16),
                               border: Border.all(color: RokkhaColors.border),
                             ),
                             child: Row(
@@ -161,19 +161,19 @@ class HomeScreen extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: const Icon(
-                                      Icons.support,
+                                      Icons.apartment_rounded,
                                       size: 16,
                                       color: RokkhaColors.forestDeep),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    isBn ? 'সাহায্য চান' : 'Request Help',
+                                    isBn ? 'আশ্রয় ও সহায়তা' : 'Shelters & Aid',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       color: RokkhaColors.forestDeep,
-                                      fontSize: 13,
+                                      fontSize: 12.5,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
@@ -188,15 +188,15 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
 
-                // Today's Nationwide Situation Card (with left calendar circle)
+                // Today's Nationwide Situation Card
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: RokkhaColors.surface,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: RokkhaColors.border),
                     boxShadow: const [
                       BoxShadow(
@@ -207,17 +207,18 @@ class HomeScreen extends StatelessWidget {
                     ],
                   ),
                   child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Container(
-                        width: 42,
-                        height: 42,
-                        decoration: const BoxDecoration(
-                          color: RokkhaColors.brandSoft,
-                          shape: BoxShape.circle,
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: RokkhaColors.page,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: RokkhaColors.border),
                         ),
-                        child: const Icon(Icons.event_note_outlined,
-                            size: 20, color: RokkhaColors.forestDeep),
+                        child: const Icon(Icons.calendar_today_outlined,
+                            size: 18, color: RokkhaColors.forestDeep),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -229,18 +230,21 @@ class HomeScreen extends StatelessWidget {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    '${isBn ? "আজকের সার্বিক পরিস্থিতি" : "TODAY'S NATIONWIDE SITUATION"} · ${Formatters.formatDisplayDate(state.targetDate, isBn).toUpperCase()}',
+                                    '${isBn ? "আজকের সার্বিক পরিস্থিতি" : "TODAY'S NATIONWIDE SITUATION"} • ${Formatters.formatDisplayDate(state.targetDate, isBn).toUpperCase()}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      fontSize: 10.5,
+                                      fontSize: 10,
                                       fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.4,
+                                      letterSpacing: 0.35,
                                       color: RokkhaColors.muted,
                                     ),
                                   ),
                                 ),
+                                const SizedBox(width: 6),
                                 Container(
-                                  width: 8,
-                                  height: 8,
+                                  width: 7,
+                                  height: 7,
                                   decoration: BoxDecoration(
                                     color: state.isBackendHealthy
                                         ? RokkhaColors.brand
@@ -250,95 +254,67 @@ class HomeScreen extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 6),
-                            if (state.isLoadingForecast)
-                              Text(
-                                isBn
-                                    ? 'পূর্বাভাস লোড হচ্ছে…'
-                                    : 'Loading live forecast data…',
-                                style: const TextStyle(
-                                    fontSize: 13, color: RokkhaColors.muted),
-                              )
-                            else if (state.forecastError != null)
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      isBn
-                                          ? 'পূর্বাভাস সাময়িকভাবে পাওয়া যাচ্ছে না।'
-                                          : 'Forecast temporarily unavailable.',
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: RokkhaColors.warning,
-                                      ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: state.isLoadingForecast
+                                      ? Text(
+                                          isBn
+                                              ? 'পূর্বাভাস লোড হচ্ছে…'
+                                              : 'Loading forecast…',
+                                          style: const TextStyle(
+                                              fontSize: 12.5,
+                                              color: RokkhaColors.muted),
+                                        )
+                                      : Wrap(
+                                          spacing: 12,
+                                          runSpacing: 4,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          children: [
+                                            _DotStat(
+                                              color: RokkhaColors.riskAlert,
+                                              count: Formatters.numStr(
+                                                  onAlert, isBn),
+                                              label: isBn ? 'সতর্কতা' : 'Alert',
+                                            ),
+                                            _DotStat(
+                                              color: RokkhaColors.riskWatch,
+                                              count: Formatters.numStr(
+                                                  onWatch, isBn),
+                                              label: isBn ? 'নজরদারি' : 'Watch',
+                                            ),
+                                          ],
+                                        ),
+                                ),
+                                const SizedBox(width: 8),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: RokkhaColors.forestDeep,
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 8),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
                                   ),
-                                  TextButton(
-                                    onPressed: state.refreshDailyData,
-                                    child: Text(state.s.retry),
-                                  ),
-                                ],
-                              )
-                            else if (predictions.isEmpty)
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Padding(
-                                    padding: EdgeInsets.only(top: 2),
-                                    child: Icon(Icons.error,
-                                        size: 16,
-                                        color: RokkhaColors.warningAccent),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      isBn
-                                          ? 'এই তারিখের জন্য কোনো পূর্বাভাস নেই। নিচের তারিখ বার থেকে অতীতের বন্যা দেখুন।'
-                                          : 'No forecast issued for this date. Use the date bar below to inspect past floods.',
-                                      style: const TextStyle(
-                                        fontSize: 12.5,
-                                        color: RokkhaColors.warning,
-                                        fontWeight: FontWeight.w600,
-                                        height: 1.35,
-                                      ),
+                                  onPressed: () => state.setNavIndex(1),
+                                  child: Text(
+                                    isBn
+                                        ? 'মানচিত্রে দেখুন →'
+                                        : 'View on Map →',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                ],
-                              )
-                            else
-                              Wrap(
-                                spacing: 12,
-                                runSpacing: 6,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  _DotStat(
-                                    color: RokkhaColors.riskAlert,
-                                    count: Formatters.numStr(onAlert, isBn),
-                                    label: isBn
-                                        ? 'জেলায় সতর্কতা'
-                                        : 'Districts on Alert',
-                                  ),
-                                  _DotStat(
-                                    color: RokkhaColors.riskWatch,
-                                    count: Formatters.numStr(onWatch, isBn),
-                                    label: isBn ? 'নজরদারি' : 'on Watch',
-                                  ),
-                                  InkWell(
-                                    onTap: () => state.setNavIndex(1),
-                                    child: Text(
-                                      isBn ? 'মানচিত্রে দেখুন →' : 'View on Map →',
-                                      style: const TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: RokkhaColors.brand,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -397,89 +373,80 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
 
+          // ── 2b. BEFORE THE FLOOD — ESSENTIAL EQUIPMENT CHECKLIST ──
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: _EquipmentChecklistCard(isBn: isBn),
+          ),
+
           // ── 3. IMMEDIATE EMERGENCY ACCESS (Verified Hotlines) ──
-          Container(
-            margin: const EdgeInsets.only(top: 14),
+          Padding(
             padding: EdgeInsets.fromLTRB(
-                16, 18, 16, 76 + MediaQuery.of(context).padding.bottom),
-            decoration: const BoxDecoration(
-              color: RokkhaColors.secondary,
-              border: Border(
-                top: BorderSide(color: RokkhaColors.border),
+                16, 12, 16, 76 + MediaQuery.of(context).padding.bottom),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: RokkhaColors.surface,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: RokkhaColors.border),
               ),
-            ),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.verified_user_outlined,
-                            size: 16, color: RokkhaColors.brand),
-                        const SizedBox(width: 6),
-                        Text(
-                          isBn
-                              ? 'জরুরি সরকারি হটলাইন ও সেবা'
-                              : 'IMMEDIATE EMERGENCY ACCESS',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.5,
-                            color: RokkhaColors.brandStrong,
-                          ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.verified_user_outlined,
+                          size: 16, color: RokkhaColors.brand),
+                      const SizedBox(width: 6),
+                      Text(
+                        isBn
+                            ? 'জরুরি সরকারি হটলাইন ও সেবা'
+                            : 'IMMEDIATE EMERGENCY ACCESS',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                          color: RokkhaColors.forestDeep,
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      isBn
-                          ? 'জরুরি বিপদে সাহায্য দরকার?'
-                          : 'In Immediate Flood Distress?',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: RokkhaColors.forestDeep,
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    _EmergencyHotlinesRow(
-                      isBn: isBn,
-                      onDial: _dial,
-                    ),
-                    const Divider(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        InkWell(
-                          onTap: () => _openUrl('https://www.ffwc.gov.bd/'),
-                          child: Text(
-                            isBn
-                                ? 'সরকারি সতর্কবার্তা: ffwc.gov.bd ↗'
-                                : 'Official: FFWC (ffwc.gov.bd) ↗',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: RokkhaColors.forest,
-                            ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _EmergencyHotlinesRow(
+                    isBn: isBn,
+                    onDial: _dial,
+                  ),
+                  const Divider(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      InkWell(
+                        onTap: () => _openUrl('https://www.ffwc.gov.bd/'),
+                        child: Text(
+                          isBn
+                              ? 'সরকারি: FFWC (ffwc.gov.bd) ↗'
+                              : 'Official: FFWC (ffwc.gov.bd) ↗',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: RokkhaColors.forest,
                           ),
                         ),
-                        InkWell(
-                          onTap: () => state.setNavIndex(3),
-                          child: Text(
-                            isBn ? 'সব নম্বর দেখুন' : 'All Helplines',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: RokkhaColors.brand,
-                            ),
+                      ),
+                      InkWell(
+                        onTap: () => state.setNavIndex(3),
+                        child: Text(
+                          isBn ? 'সব হটলাইন →' : 'All Helplines →',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: RokkhaColors.brand,
                           ),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
@@ -897,6 +864,260 @@ class _HeroOverlayText extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _EquipmentChecklistCard extends StatefulWidget {
+  const _EquipmentChecklistCard({required this.isBn});
+
+  final bool isBn;
+
+  @override
+  State<_EquipmentChecklistCard> createState() =>
+      _EquipmentChecklistCardState();
+}
+
+class _EquipmentChecklistCardState extends State<_EquipmentChecklistCard> {
+  final Set<int> _checked = <int>{};
+
+  List<({IconData icon, String title, String subtitle})> _items(bool isBn) => [
+        (
+          icon: Icons.water_drop_outlined,
+          title: isBn ? 'বিশুদ্ধ পানি ও\nশুকনো খাবার' : 'Clean Water\n& Food',
+          subtitle: isBn
+              ? '৩ দিনের জন্য পানি, চিড়া, মুড়ি ও খেজুর রাখুন'
+              : '3-day supply of bottled water & dry food',
+        ),
+        (
+          icon: Icons.medical_services_outlined,
+          title: isBn ? 'প্রাথমিক\nচিকিৎসা বক্স' : 'First Aid\nKit',
+          subtitle: isBn
+              ? 'ব্যান্ডেজ, স্যালাইন, জরুরি ওষুধ ও অ্যান্টিসেপটিক'
+              : 'Bandages, ORS saline, essential medicines',
+        ),
+        (
+          icon: Icons.flashlight_on_outlined,
+          title: isBn ? 'টর্চলাইট ও\nব্যাটারি' : 'Flashlight &\nBatteries',
+          subtitle: isBn
+              ? 'বিদ্যুৎ চলে গেলে ব্যবহারের জন্য অতিরিক্ত ব্যাটারিসহ টর্চ'
+              : 'Waterproof torch with spare batteries',
+        ),
+        (
+          icon: Icons.battery_charging_full_outlined,
+          title: isBn
+              ? 'পাওয়ার ব্যাংক ও\nফোন'
+              : 'Device\n(Power Bank)',
+          subtitle: isBn
+              ? 'ফোন ও পাওয়ার ব্যাংক সবসময় ফুল চার্জে রাখুন'
+              : 'Keep phone & power bank fully charged',
+        ),
+        (
+          icon: Icons.description_outlined,
+          title: isBn ? 'গুরুত্বপূর্ণ\nকাগজপত্র' : 'Important\nDocuments',
+          subtitle: isBn
+              ? 'এনআইডি, জন্মসনদ ও দলিল জলনিরোধক ব্যাগে রাখুন'
+              : 'NID, medical records & deeds in waterproof bag',
+        ),
+      ];
+
+  void _openAllSheet(BuildContext context) {
+    final isBn = widget.isBn;
+    final items = _items(isBn);
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: RokkhaColors.page,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isBn
+                      ? 'জরুরি সরঞ্জাম চেকলিস্ট'
+                      : 'Essential Equipment Checklist',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: RokkhaColors.forestDeep,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                for (var i = 0; i < items.length; i++)
+                  CheckboxListTile(
+                    value: _checked.contains(i),
+                    activeColor: RokkhaColors.brand,
+                    secondary: Icon(items[i].icon,
+                        color: RokkhaColors.forestDeep),
+                    title: Text(
+                      items[i].title.replaceAll('\n', ' '),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: Text(
+                      items[i].subtitle,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    onChanged: (v) {
+                      setState(() {
+                        if (v == true) {
+                          _checked.add(i);
+                        } else {
+                          _checked.remove(i);
+                        }
+                      });
+                      setModalState(() {});
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isBn = widget.isBn;
+    final items = _items(isBn);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: RokkhaColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: RokkhaColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.assignment_outlined,
+                  size: 15, color: RokkhaColors.forestDeep),
+              const SizedBox(width: 6),
+              Text(
+                isBn ? 'বন্যার আগে প্রস্তুতি' : 'BEFORE THE FLOOD',
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.4,
+                  color: RokkhaColors.muted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isBn
+                          ? 'জরুরি সরঞ্জাম চেকলিস্ট'
+                          : 'Essential Equipment Checklist',
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        color: RokkhaColors.forestDeep,
+                      ),
+                    ),
+                    Text(
+                      isBn
+                          ? 'প্রস্তুত থাকুন। নিরাপদ থাকুন।'
+                          : 'Be prepared. Stay safe.',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: RokkhaColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              InkWell(
+                onTap: () => _openAllSheet(context),
+                child: Text(
+                  isBn ? 'সব দেখুন →' : 'View all →',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: RokkhaColors.forestDeep,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 98,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (ctx, i) {
+                final item = items[i];
+                final done = _checked.contains(i);
+                return InkWell(
+                  onTap: () => setState(() {
+                    if (done) {
+                      _checked.remove(i);
+                    } else {
+                      _checked.add(i);
+                    }
+                  }),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    width: 90,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 6, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: done ? RokkhaColors.brandSoft : RokkhaColors.page,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color:
+                            done ? RokkhaColors.brand : RokkhaColors.border,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          done ? Icons.check_circle : item.icon,
+                          size: 24,
+                          color: done
+                              ? RokkhaColors.brand
+                              : RokkhaColors.forestDeep,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          item.title,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: RokkhaColors.forestDeep,
+                            height: 1.15,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
