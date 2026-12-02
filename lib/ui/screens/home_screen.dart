@@ -88,7 +88,7 @@ class HomeScreen extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(18),
                   child: Container(
-                    height: 250,
+                    height: 268,
                     width: double.infinity,
                     decoration: BoxDecoration(
                       color: RokkhaColors.page,
@@ -98,8 +98,9 @@ class HomeScreen extends StatelessWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Transform.translate(
-                          offset: const Offset(28, 0),
+                        Transform.scale(
+                          scale: 1.12,
+                          alignment: Alignment.centerLeft,
                           child: Image.asset(
                             'assets/images/hero.png',
                             fit: BoxFit.cover,
@@ -111,7 +112,7 @@ class HomeScreen extends StatelessWidget {
                           padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
                           child: FractionallySizedBox(
                             alignment: Alignment.topLeft,
-                            widthFactor: 0.48,
+                            widthFactor: 0.47,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisAlignment: MainAxisAlignment.center,
