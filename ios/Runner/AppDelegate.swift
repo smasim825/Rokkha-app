@@ -52,6 +52,18 @@ final class RokkhaSosBridgeState {
       self.methodChannel?.invokeMethod("onIosSosTriggered", arguments: ["trigger_source": source])
     }
   }
+
+  @discardableResult
+  func handleSosDeepLink(_ url: URL) -> Bool {
+    guard url.scheme?.lowercased() == "com.rokkha.rokkhamobile",
+          url.host?.lowercased() == "sos" else {
+      return false
+    }
+    let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
+    let source = comps?.queryItems?.first(where: { $0.name == "source" })?.value ?? "ios_widget"
+    triggerFromNative(source: source)
+    return true
+  }
 }
 
 #if canImport(AppIntents)
@@ -80,6 +92,9 @@ struct RokkhaSosShortcutsProvider: AppShortcutsProvider {
       intent: RokkhaTriggerSosIntent(),
       phrases: [
         "Trigger \(.applicationName) SOS",
+        "Send \(.applicationName) SOS",
+        "Start \(.applicationName) SOS",
+        "\(.applicationName) SOS",
         "I need emergency help in \(.applicationName)",
         "Activate \(.applicationName) emergency",
       ],
@@ -96,8 +111,13 @@ struct RokkhaSosShortcutsProvider: AppShortcutsProvider {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    #if canImport(AppIntents)
+    if #available(iOS 16.0, *) {
+      RokkhaSosShortcutsProvider.updateAppShortcutParameters()
+    }
+    #endif
     if let url = launchOptions?[.url] as? URL {
-      handleSosDeepLink(url)
+      RokkhaSosBridgeState.shared.handleSosDeepLink(url)
     }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
@@ -107,22 +127,10 @@ struct RokkhaSosShortcutsProvider: AppShortcutsProvider {
     open url: URL,
     options: [UIApplication.OpenURLOptionsKey: Any] = [:]
   ) -> Bool {
-    if handleSosDeepLink(url) {
+    if RokkhaSosBridgeState.shared.handleSosDeepLink(url) {
       return true
     }
     return super.application(app, open: url, options: options)
-  }
-
-  @discardableResult
-  private func handleSosDeepLink(_ url: URL) -> Bool {
-    guard url.scheme?.lowercased() == "com.rokkha.rokkhamobile",
-          url.host?.lowercased() == "sos" else {
-      return false
-    }
-    let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
-    let source = comps?.queryItems?.first(where: { $0.name == "source" })?.value ?? "ios_widget"
-    RokkhaSosBridgeState.shared.triggerFromNative(source: source)
-    return true
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
