@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:vibration/vibration.dart';
 
 import '../../core/theme/rokkha_theme.dart';
 import '../../core/utils/formatters.dart';
@@ -107,18 +107,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Future<void> _vibratePulse(int durationMs) async {
     if (kIsWeb) return;
     try {
-      final hasVibrator = await Vibration.hasVibrator();
-      if (hasVibrator == true) {
-        await Vibration.vibrate(duration: durationMs);
-      }
+      await HapticFeedback.heavyImpact();
     } catch (_) {}
   }
 
   Future<void> _stopVibration() async {
-    if (kIsWeb) return;
-    try {
-      await Vibration.cancel();
-    } catch (_) {}
+    // HapticFeedback.heavyImpact() is a single discrete pulse; nothing to cancel.
   }
 
   void _startSosCountdown({String triggerSource = 'in_app_button'}) {
@@ -155,11 +149,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _countdownTimer?.cancel();
     _stopVibration();
     _shakeService.reset();
+    final state = context.read<AppState>();
     setState(() {
       _isCountdownActive = false;
-      _remainingSeconds = 5;
+      _remainingSeconds = state.sosCountdownSeconds;
     });
-    _syncShakeListener(context.read<AppState>());
+    _syncShakeListener(state);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            state.isBn ? 'SOS বাতিল করা হয়েছে।' : 'SOS cancelled.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _finishCountdownAndActivateSos() async {
@@ -483,6 +487,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         ],
       ),
     ),
+        if (widget.showStartupOverlay)
+          const Positioned.fill(
+            child: StartupSplashAndLoginOverlay(),
+          ),
         if (_isCountdownActive)
           Positioned.fill(
             child: SosCountdownOverlay(
@@ -490,10 +498,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               onCancel: _cancelSosCountdown,
               isBn: isBn,
             ),
-          )
-        else if (widget.showStartupOverlay)
-          const Positioned.fill(
-            child: StartupSplashAndLoginOverlay(),
           ),
       ],
     );
