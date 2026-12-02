@@ -771,7 +771,7 @@ class _HeroCarouselCardState extends State<_HeroCarouselCard> {
                   fit: StackFit.expand,
                   children: [
                     Image.asset(
-                      'assets/images/WhatsApp Image 2026-12-03 at 01.05.28.jpeg',
+                      'assets/images/onboarding_wave_banner.jpeg',
                       fit: BoxFit.cover,
                       alignment: Alignment.centerRight,
                     ),

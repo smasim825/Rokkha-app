@@ -478,7 +478,7 @@ class _StartupSplashAndLoginOverlayState
                     ),
                   ),
                   Image.asset(
-                    'assets/images/WhatsApp Image 2026-12-03 at 01.05.28.jpeg',
+                    'assets/images/onboarding_wave_banner.jpeg',
                     width: double.infinity,
                     height: 175,
                     fit: BoxFit.cover,
@@ -745,7 +745,7 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
             // Full-screen wave illustration background
             Positioned.fill(
               child: Image.asset(
-                'assets/images/WhatsApp Image 2026-12-03 at 01.26.08.jpeg',
+                'assets/images/auth_wave_bg.jpeg',
                 fit: BoxFit.cover,
                 alignment: Alignment.topCenter,
               ),
