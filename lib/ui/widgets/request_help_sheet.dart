@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/rokkha_theme.dart';
 import '../../state/app_state.dart';
+import 'evacuation_checklist_view.dart';
 
 Future<void> showRequestHelpSheet(BuildContext context) {
   return showModalBottomSheet<void>(
@@ -22,6 +23,7 @@ class _RequestHelpSheet extends StatefulWidget {
 }
 
 class _RequestHelpSheetState extends State<_RequestHelpSheet> {
+  int _pageIndex = 0;
   final Set<String> _needs = {'evacuation'};
   bool _isLocating = false;
   bool _showPlace = false;
@@ -187,11 +189,21 @@ class _RequestHelpSheetState extends State<_RequestHelpSheet> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.support, color: Colors.white, size: 22),
+                Icon(
+                  _pageIndex == 0 ? Icons.support : Icons.checklist_rounded,
+                  color: Colors.white,
+                  size: 22,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    isBn ? 'জরুরি সাহায্য চান' : 'Ask for emergency help',
+                    _pageIndex == 0
+                        ? (isBn
+                            ? 'জরুরি সাহায্য চান'
+                            : 'Ask for emergency help')
+                        : (isBn
+                            ? 'জরুরি সরে যাওয়ার চেকলিস্ট'
+                            : 'Urgent Evacuation Checklist'),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 17,
@@ -207,9 +219,52 @@ class _RequestHelpSheetState extends State<_RequestHelpSheet> {
             ),
           ),
 
-          // Scrollable body
-          Flexible(
-            child: SingleChildScrollView(
+          // Two-page switcher: Ask for emergency help | Evacuation Checklist
+          Container(
+            color: RokkhaColors.page,
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: RokkhaColors.border),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _SheetTabButton(
+                      icon: Icons.support_outlined,
+                      label: isBn ? 'জরুরি সাহায্য' : 'Ask for Help',
+                      selected: _pageIndex == 0,
+                      onTap: () => setState(() => _pageIndex = 0),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: _SheetTabButton(
+                      icon: Icons.checklist_rounded,
+                      label: isBn ? 'চেকলিস্ট' : 'Checklist',
+                      selected: _pageIndex == 1,
+                      onTap: () => setState(() => _pageIndex = 1),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Scrollable body for active page
+          if (_pageIndex == 1)
+            Flexible(
+              child: EvacuationChecklistView(
+                isBn: isBn,
+                bottomPadding: MediaQuery.of(context).viewInsets.bottom + 24,
+              ),
+            )
+          else
+            Flexible(
+              child: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 18,
                 16,
@@ -609,6 +664,58 @@ class _RequestHelpSheetState extends State<_RequestHelpSheet> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SheetTabButton extends StatelessWidget {
+  const _SheetTabButton({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(9),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
+        decoration: BoxDecoration(
+          color: selected ? RokkhaColors.forestDeep : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? Colors.white : RokkhaColors.forestDeep,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: selected ? Colors.white : RokkhaColors.forestDeep,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
