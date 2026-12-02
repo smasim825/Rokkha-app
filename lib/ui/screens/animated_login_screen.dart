@@ -428,7 +428,7 @@ class _StartupSplashAndLoginOverlayState
                           children: [
                             Image.asset(
                               'assets/images/logo.png',
-                              height: 28,
+                              height: 36,
                               fit: BoxFit.contain,
                             ),
                             const Spacer(),
@@ -784,7 +784,7 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                           children: [
                             Image.asset(
                               'assets/images/logo.png',
-                              height: 32,
+                              height: 44,
                               fit: BoxFit.contain,
                             ),
                             const SizedBox(height: 12),
@@ -826,46 +826,49 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                         ),
                       ),
                     ),
-                    const SizedBox(height: 26),
+                    const SizedBox(height: 56),
 
-                    // Frosted cream login card
-                    FadeTransition(
-                      opacity: _formFade,
-                      child: SlideTransition(
-                        position: _formSlide,
-                        child: Container(
-                          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
-                          decoration: BoxDecoration(
-                            color: const Color(0xECF3F1E8),
-                            borderRadius: BorderRadius.circular(26),
-                            border: Border.all(
-                              color: Colors.white.withAlpha(180),
-                              width: 1.2,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withAlpha(35),
-                                blurRadius: 24,
-                                offset: const Offset(0, 10),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Center(
-                                child: Text(
-                                  widget.isRegister
-                                      ? (isBn ? 'নিবন্ধন করুন' : 'Sign Up')
-                                      : (isBn ? 'সাইন ইন' : 'Login'),
-                                  style: const TextStyle(
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.w800,
-                                    color: RokkhaColors.forestDeep,
-                                  ),
+                    // Frosted cream sign-in / sign-up card centered in the green waves
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 325),
+                        child: FadeTransition(
+                          opacity: _formFade,
+                          child: SlideTransition(
+                            position: _formSlide,
+                            child: Container(
+                              padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+                              decoration: BoxDecoration(
+                                color: const Color(0xECF3F1E8),
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(
+                                  color: Colors.white.withAlpha(180),
+                                  width: 1.2,
                                 ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withAlpha(35),
+                                    blurRadius: 24,
+                                    offset: const Offset(0, 10),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 18),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Center(
+                                    child: Text(
+                                      widget.isRegister
+                                          ? (isBn ? 'নিবন্ধন করুন' : 'Sign Up')
+                                          : (isBn ? 'সাইন ইন' : 'Sign In'),
+                                      style: const TextStyle(
+                                        fontSize: 25,
+                                        fontWeight: FontWeight.w800,
+                                        color: RokkhaColors.forestDeep,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
                       if (widget.error != null) ...[
                         Container(
                           padding: const EdgeInsets.all(12),
@@ -983,9 +986,9 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                           ),
                         ),
                       ],
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 18),
                       SizedBox(
-                        height: 54,
+                        height: 46,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: RokkhaColors.forestDeep,
@@ -995,8 +998,8 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                           onPressed: widget.submitting ? null : widget.onSubmit,
                           child: widget.submitting
                               ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
+                                  width: 20,
+                                  height: 20,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2.2,
                                     color: Colors.white,
@@ -1011,16 +1014,16 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                                           ? (isBn
                                               ? 'অ্যাকাউন্ট তৈরি করুন'
                                               : 'Create Account')
-                                          : (isBn ? 'সাইন ইন' : 'Login'),
+                                          : (isBn ? 'সাইন ইন' : 'Sign In'),
                                   style: const TextStyle(
-                                    fontSize: 16,
+                                    fontSize: 15.5,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                         ),
                       ),
                       if (!widget.needsPhoneCompletion) ...[
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         Row(
                           children: [
                             const Expanded(child: Divider()),
@@ -1030,7 +1033,7 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                               child: Text(
                                 isBn ? 'অথবা' : 'OR',
                                 style: const TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                   color: RokkhaColors.muted,
                                 ),
@@ -1039,9 +1042,9 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                             const Expanded(child: Divider()),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         SizedBox(
-                          height: 50,
+                          height: 44,
                           child: OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
                               backgroundColor: Colors.white,
@@ -1052,20 +1055,20 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                             onPressed: widget.submitting
                                 ? null
                                 : widget.onGoogleSignIn,
-                            icon: const GoogleLogoIcon(size: 20),
+                            icon: const GoogleLogoIcon(size: 18),
                             label: Text(
                               isBn
                                   ? 'Google দিয়ে চালিয়ে যান'
                                   : 'Continue with Google',
                               style: const TextStyle(
-                                fontSize: 15,
+                                fontSize: 14.5,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
                         ),
                       ],
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 16),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -1086,7 +1089,7 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                             onTap: widget.onToggleMode,
                             child: Text(
                               widget.isRegister
-                                  ? (isBn ? 'সাইন ইন' : 'Login')
+                                  ? (isBn ? 'সাইন ইন' : 'Sign In')
                                   : (isBn ? 'নিবন্ধন করুন' : 'Sign up'),
                               style: const TextStyle(
                                 color: RokkhaColors.forestDeep,
@@ -1120,6 +1123,8 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                       ),
                             ],
                           ),
+                        ),
+                      ),
                         ),
                       ),
                     ),
