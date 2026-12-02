@@ -57,6 +57,7 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
   @override
   void initState() {
     super.initState();
+    context.read<AppState>().setActiveChatChannel(widget.channelId);
     _msgCtrl.addListener(() {
       final has = _msgCtrl.text.trim().isNotEmpty;
       if (has != _hasText && mounted) {
@@ -68,6 +69,7 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
 
   @override
   void dispose() {
+    context.read<AppState>().setActiveChatChannel(null);
     _recordTimer?.cancel();
     _recorder.dispose();
     _msgCtrl.dispose();

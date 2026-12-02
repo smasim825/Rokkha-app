@@ -111,6 +111,9 @@ struct RokkhaSosShortcutsProvider: AppShortcutsProvider {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    if #available(iOS 10.0, *) {
+      UNUserNotificationCenter.current().delegate = self
+    }
     #if canImport(AppIntents)
     if #available(iOS 16.0, *) {
       RokkhaSosShortcutsProvider.updateAppShortcutParameters()

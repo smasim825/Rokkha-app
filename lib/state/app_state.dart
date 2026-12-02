@@ -12,6 +12,7 @@ import '../data/models/family_chat.dart';
 import '../data/models/prediction.dart';
 import '../data/services/api_client.dart';
 import '../data/services/auth_service.dart';
+import '../data/services/chat_notification_service.dart';
 import '../data/services/family_chat_service.dart';
 import '../data/services/geo_data_service.dart';
 import '../data/services/location_service.dart';
@@ -27,13 +28,16 @@ class AppState extends ChangeNotifier {
     LocationService? location,
     FamilyChatService? familyChat,
     StreamChatService? streamChat,
+    ChatNotificationService? chatNotifications,
   })  : api = api ?? RokkhaApiService(),
         auth = auth ?? AuthService(),
         geo = geo ?? GeoDataService(),
         location = location ?? LocationService(),
         familyChat = familyChat ?? FamilyChatService(),
-        streamChat = streamChat ?? StreamChatService() {
+        streamChat = streamChat ?? StreamChatService(),
+        chatNotifications = chatNotifications ?? ChatNotificationService() {
     _targetDate = Formatters.dhakaToday();
+    this.streamChat.onNotificationEvent = _handleIncomingChatEvent;
   }
 
   final RokkhaApiService api;
@@ -42,7 +46,13 @@ class AppState extends ChangeNotifier {
   final LocationService location;
   final FamilyChatService familyChat;
   final StreamChatService streamChat;
+  final ChatNotificationService chatNotifications;
   final SosPlatformBridge sosBridge = SosPlatformBridge();
+
+  String? _activeChatChannelId;
+  void setActiveChatChannel(String? channelId) {
+    _activeChatChannelId = channelId;
+  }
 
   static const _langPrefKey = 'rokkha_lang_bn';
   static const _shakePrefKey = 'rokkha_shake_sos_enabled';
@@ -187,6 +197,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
 
     await Future.wait([
+      chatNotifications.ensureInitialized(),
       _loadGeo(),
       _restoreSession(),
       refreshDailyData(),
@@ -716,5 +727,25 @@ class AppState extends ChangeNotifier {
       _isSosBusy = false;
       notifyListeners();
     }
+  }
+
+  void _handleIncomingChatEvent(dynamic event) {
+    // Stream Chat `Event` from StreamChatService.onNotificationEvent
+    final channelId = event.channelId as String?;
+    String? groupName;
+    if (channelId != null) {
+      for (final g in _familyGroups) {
+        if (g.streamChannelId == channelId) {
+          groupName = g.name;
+          break;
+        }
+      }
+    }
+    chatNotifications.showChatMessageNotification(
+      event: event,
+      currentUserId: _currentUser?.id,
+      groupName: groupName,
+      activeChannelId: _activeChatChannelId,
+    );
   }
 }
