@@ -104,6 +104,25 @@ class _MapScreenState extends State<MapScreen> {
       final loc = await context.read<AppState>().location.getCurrentLocation();
       if (!mounted) return;
       final pt = LatLng(loc.lat, loc.lng);
+      final inBangladesh = pt.latitude >= 20.3 &&
+          pt.latitude <= 26.8 &&
+          pt.longitude >= 88.0 &&
+          pt.longitude <= 92.8;
+      if (!inBangladesh) {
+        setState(() => _locating = false);
+        _resetView();
+        final isBn = context.read<AppState>().isBn;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isBn
+                  ? 'আপনার জিপিএস অবস্থান বাংলাদেশের বাইরে। বাংলাদেশের মানচিত্র দেখানো হচ্ছে।'
+                  : 'Your GPS location is outside Bangladesh. Showing Bangladesh map.',
+            ),
+          ),
+        );
+        return;
+      }
       setState(() {
         _pinnedPoint = pt;
         _locating = false;
