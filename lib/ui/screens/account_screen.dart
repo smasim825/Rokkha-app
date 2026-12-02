@@ -146,7 +146,58 @@ class _AccountScreenState extends State<AccountScreen> {
             _buildAuthForm(isBn)
           else
             _buildProfileView(state, isBn),
+          const SizedBox(height: 14),
+          _buildSafetySettingsCard(state, isBn),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSafetySettingsCard(AppState state, bool isBn) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+              child: Text(
+                isBn ? 'নিরাপত্তা সেটিংস' : 'Safety Settings',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: RokkhaColors.forest,
+                ),
+              ),
+            ),
+            SwitchListTile(
+              activeThumbColor: RokkhaColors.brand,
+              secondary: const CircleAvatar(
+                backgroundColor: RokkhaColors.dangerSoft,
+                child: Icon(
+                  Icons.vibration_rounded,
+                  color: RokkhaColors.dangerAccent,
+                ),
+              ),
+              title: Text(
+                isBn ? 'ফোন ঝাঁকিয়ে SOS (Shake-to-SOS)' : 'Shake-to-SOS',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: RokkhaColors.forestDeep,
+                ),
+              ),
+              subtitle: Text(
+                isBn
+                    ? 'অ্যাপ খোলা অবস্থায় দ্রুত ৩ বার ঝাঁকালে ৫ সেকেন্ডের SOS কাউন্টডাউন শুরু হবে।'
+                    : 'Shake phone 3 times quickly while app is open to start a 5-second SOS countdown.',
+                style: const TextStyle(fontSize: 12, color: RokkhaColors.muted),
+              ),
+              value: state.isShakeEnabled,
+              onChanged: (value) => state.updateShakeSetting(value),
+            ),
+          ],
+        ),
       ),
     );
   }

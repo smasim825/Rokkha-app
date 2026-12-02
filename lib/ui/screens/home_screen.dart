@@ -6,6 +6,8 @@ import '../../core/theme/rokkha_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/request_help_sheet.dart';
+import '../widgets/sos_banner.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.onOpenAccount});
@@ -40,6 +42,41 @@ class HomeScreen extends StatelessWidget {
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
+          if (state.myActiveSos != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: ActiveSosEmergencyBanner(
+                sos: state.myActiveSos!,
+                isBusy: state.isSosBusy,
+                isBn: isBn,
+                onMarkSafe: () async {
+                  final ok = await showConfirmSafeDialog(context, isBn: isBn);
+                  if (!ok) return;
+                  try {
+                    await state.resolveMySos(state.myActiveSos!.id);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(isBn
+                              ? 'আপনাকে নিরাপদ হিসেবে চিহ্নিত করা হয়েছে।'
+                              : 'Marked as safe. Emergency resolved.'),
+                          backgroundColor: RokkhaColors.brand,
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Could not resolve SOS (kept active): $e'),
+                          backgroundColor: RokkhaColors.dangerAccent,
+                        ),
+                      );
+                    }
+                  }
+                },
+              ),
+            ),
           // ── 1. WEBSITE-MATCHED HERO SECTION ──
           Container(
             color: RokkhaColors.page,
@@ -51,7 +88,7 @@ class HomeScreen extends StatelessWidget {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(18),
                   child: Container(
-                    height: 230,
+                    height: 268,
                     width: double.infinity,
                     decoration: BoxDecoration(
                       color: RokkhaColors.page,
@@ -61,17 +98,38 @@ class HomeScreen extends StatelessWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.asset(
-                          'assets/images/hero.png',
-                          fit: BoxFit.cover,
-                          alignment: Alignment.centerRight,
+                        Positioned(
+                          left: 14,
+                          right: -14,
+                          top: 0,
+                          bottom: 0,
+                          child: Image.asset(
+                            'assets/images/hero.png',
+                            fit: BoxFit.cover,
+                            alignment: Alignment.centerRight,
+                          ),
+                        ),
+                        // Smooth cream blend on the left edge so shifting the map right leaves no seam
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [
+                                Color(0xFFF4EFE4),
+                                Color(0xE6F4EFE4),
+                                Color(0x00F4EFE4),
+                              ],
+                              stops: [0.0, 0.10, 0.36],
+                            ),
+                          ),
                         ),
                         // Left-side text overlay over the cream sky area
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
                           child: FractionallySizedBox(
                             alignment: Alignment.topLeft,
-                            widthFactor: 0.48,
+                            widthFactor: 0.44,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -124,51 +182,10 @@ class HomeScreen extends StatelessWidget {
                                       : 'Intelligent flood foresight to protect lives before waters rise.',
                                   style: const TextStyle(
                                     color: RokkhaColors.forestDeep,
-                                    fontSize: 13.5,
+                                    fontSize: 16,
                                     fontWeight: FontWeight.w800,
-                                    height: 1.18,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                InkWell(
-                                  onTap: () => state.setNavIndex(2),
-                                  borderRadius: BorderRadius.circular(14),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(2.5),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color: RokkhaColors.brand,
-                                        width: 1.8,
-                                      ),
-                                    ),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 16, vertical: 10),
-                                      decoration: BoxDecoration(
-                                        color: RokkhaColors.brand,
-                                        borderRadius: BorderRadius.circular(11),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(Icons.support,
-                                              size: 18, color: Colors.white),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            isBn
-                                                ? 'সাহায্য চান'
-                                                : 'Request help',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
+                                    height: 1.15,
+                                    letterSpacing: -0.25,
                                   ),
                                 ),
                               ],
@@ -235,7 +252,7 @@ class HomeScreen extends StatelessWidget {
                         color: RokkhaColors.surface,
                         borderRadius: BorderRadius.circular(18),
                         child: InkWell(
-                          onTap: () => state.setNavIndex(2),
+                          onTap: () => showRequestHelpSheet(context),
                           borderRadius: BorderRadius.circular(18),
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -254,14 +271,14 @@ class HomeScreen extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: const Icon(
-                                      Icons.local_hospital_outlined,
+                                      Icons.support,
                                       size: 16,
                                       color: RokkhaColors.forestDeep),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    isBn ? 'আশ্রয় ও সেবা' : 'Shelters & Aid',
+                                    isBn ? 'সাহায্য চান' : 'Request Help',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -493,7 +510,8 @@ class HomeScreen extends StatelessWidget {
           // ── 3. IMMEDIATE EMERGENCY ACCESS (Verified Hotlines) ──
           Container(
             margin: const EdgeInsets.only(top: 14),
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 96),
+            padding: EdgeInsets.fromLTRB(
+                16, 18, 16, 76 + MediaQuery.of(context).padding.bottom),
             decoration: const BoxDecoration(
               color: RokkhaColors.secondary,
               border: Border(
@@ -536,30 +554,9 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _HotlinePill(
-                          number: '999',
-                          label:
-                              isBn ? 'জাতীয় জরুরি সেবা' : 'National Emergency',
-                          isBn: isBn,
-                          onTap: () => _dial('999'),
-                        ),
-                        _HotlinePill(
-                          number: '1090',
-                          label: isBn ? 'দুর্যোগ আগাম বার্তা' : 'Early Warning',
-                          isBn: isBn,
-                          onTap: () => _dial('1090'),
-                        ),
-                        _HotlinePill(
-                          number: '333',
-                          label: isBn ? 'সরকারি তথ্য সেবা' : 'Citizen Info',
-                          isBn: isBn,
-                          onTap: () => _dial('333'),
-                        ),
-                      ],
+                    _EmergencyHotlinesRow(
+                      isBn: isBn,
+                      onDial: _dial,
                     ),
                     const Divider(height: 24),
                     Row(
@@ -579,7 +576,7 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                         InkWell(
-                          onTap: () => state.setNavIndex(2),
+                          onTap: () => state.setNavIndex(3),
                           child: Text(
                             isBn ? 'সব নম্বর দেখুন' : 'All Helplines',
                             style: const TextStyle(
@@ -596,7 +593,6 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
           ),
-
         ],
       ),
     );
@@ -645,17 +641,126 @@ class _DotStat extends StatelessWidget {
   }
 }
 
+class _EmergencyHotlinesRow extends StatefulWidget {
+  const _EmergencyHotlinesRow({
+    required this.isBn,
+    required this.onDial,
+  });
+
+  final bool isBn;
+  final Future<void> Function(String tel) onDial;
+
+  @override
+  State<_EmergencyHotlinesRow> createState() => _EmergencyHotlinesRowState();
+}
+
+class _EmergencyHotlinesRowState extends State<_EmergencyHotlinesRow> {
+  String? _selectedNumber;
+
+  @override
+  Widget build(BuildContext context) {
+    final isBn = widget.isBn;
+    final items = [
+      (
+        number: '999',
+        label: isBn ? 'জাতীয় জরুরি সেবা' : 'National Emergency',
+      ),
+      (
+        number: '1090',
+        label: isBn ? 'দুর্যোগ আগাম বার্তা' : 'Early Warning',
+      ),
+      (
+        number: '333',
+        label: isBn ? 'সরকারি তথ্য সেবা' : 'Citizen Info',
+      ),
+    ];
+
+    final selected = items.where((e) => e.number == _selectedNumber).firstOrNull;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            for (int i = 0; i < items.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: _HotlinePill(
+                  number: items[i].number,
+                  isBn: isBn,
+                  selected: items[i].number == _selectedNumber,
+                  onTap: () {
+                    setState(() {
+                      _selectedNumber =
+                          _selectedNumber == items[i].number
+                              ? null
+                              : items[i].number;
+                    });
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (selected != null) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: RokkhaColors.brandSoft,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: RokkhaColors.border),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${Formatters.numStr(selected.number, isBn)} — ${selected.label}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: RokkhaColors.forestDeep,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: RokkhaColors.brand,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 8),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => widget.onDial(selected.number),
+                  icon: const Icon(Icons.call, size: 14),
+                  label: Text(
+                    isBn ? 'কল করুন' : 'Call',
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class _HotlinePill extends StatelessWidget {
   const _HotlinePill({
     required this.number,
-    required this.label,
     required this.isBn,
+    required this.selected,
     required this.onTap,
   });
 
   final String number;
-  final String label;
   final bool isBn;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
@@ -664,31 +769,29 @@ class _HotlinePill extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: BoxDecoration(
-          color: RokkhaColors.brandSoft,
+          color: selected ? RokkhaColors.forestDeep : RokkhaColors.brandSoft,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: RokkhaColors.border),
+          border: Border.all(
+            color: selected ? RokkhaColors.forestDeep : RokkhaColors.border,
+          ),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.phone, size: 14, color: RokkhaColors.forestDeep),
-            const SizedBox(width: 6),
+            Icon(
+              Icons.phone,
+              size: 14,
+              color: selected ? Colors.white : RokkhaColors.forestDeep,
+            ),
+            const SizedBox(width: 5),
             Text(
               Formatters.numStr(number, isBn),
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 13,
-                color: RokkhaColors.forestDeep,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              '($label)',
-              style: const TextStyle(
-                fontSize: 11.5,
-                color: RokkhaColors.ink,
+                fontSize: 13.5,
+                color: selected ? Colors.white : RokkhaColors.forestDeep,
               ),
             ),
           ],

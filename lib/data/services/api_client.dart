@@ -93,6 +93,22 @@ class ApiClient {
     );
   }
 
+  Future<dynamic> patchJson(
+    String path, {
+    Map<String, dynamic>? body,
+    String? token,
+    Duration? timeout,
+  }) async {
+    return _send(
+      () => _client.patch(
+        _uri(path),
+        headers: _headers(token, hasBody: body != null),
+        body: body != null ? jsonEncode(body) : null,
+      ),
+      timeout: timeout,
+    );
+  }
+
   Future<dynamic> deleteJson(
     String path, {
     String? token,

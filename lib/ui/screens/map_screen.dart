@@ -8,6 +8,7 @@ import '../../data/models/asset.dart';
 import '../../data/services/geo_data_service.dart';
 import '../../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/bangladesh_map_loader.dart';
 import '../widgets/district_detail_sheet.dart';
 import '../widgets/point_check_sheet.dart';
 
@@ -29,6 +30,7 @@ class _MapScreenState extends State<MapScreen> {
   List<DivisionGeo> _divisions = const [];
   List<List<LatLng>> _rivers = const [];
   List<RiverLabelGeo> _riverLabels = const [];
+  MaskGeo? _mask;
   List<AssetNearResult> _nearbyShelters = const [];
 
   @override
@@ -44,26 +46,33 @@ class _MapScreenState extends State<MapScreen> {
         geo.loadDivisions(),
         geo.loadRivers(),
         geo.loadRiverLabels(),
+        geo.loadMask(),
       ]);
       if (mounted) {
+        final seenRivers = <String>{};
+        final dedupedLabels = <RiverLabelGeo>[];
+        for (final r in (results[2] as List<RiverLabelGeo>)) {
+          if (r.rank == 1 && seenRivers.add(r.en)) {
+            dedupedLabels.add(r);
+          }
+        }
         setState(() {
           _divisions = results[0] as List<DivisionGeo>;
           _rivers = results[1] as List<List<LatLng>>;
-          _riverLabels = (results[2] as List<RiverLabelGeo>)
-              .where((r) => r.rank == 1)
-              .toList();
+          _riverLabels = dedupedLabels;
+          _mask = results[3] as MaskGeo?;
         });
       }
     } catch (_) {}
   }
 
-  Color _colorForDistrict(DistrictGeo d, AppState state) {
+  Color _fillColorForDistrict(DistrictGeo d, AppState state) {
     final pred = state.predictionByPcode[d.pcode];
     return switch (pred?.alertLevel) {
-      'alert' => RokkhaColors.riskAlert,
-      'watch' => RokkhaColors.riskWatch,
-      'none' => RokkhaColors.riskLow,
-      _ => RokkhaColors.riskUnknown,
+      'alert' => RokkhaColors.riskAlert.withAlpha(115),
+      'watch' => RokkhaColors.riskWatch.withAlpha(105),
+      'none' => RokkhaColors.riskLow.withAlpha(45),
+      _ => RokkhaColors.riskUnknown.withAlpha(20),
     };
   }
 
@@ -95,6 +104,25 @@ class _MapScreenState extends State<MapScreen> {
       final loc = await context.read<AppState>().location.getCurrentLocation();
       if (!mounted) return;
       final pt = LatLng(loc.lat, loc.lng);
+      final inBangladesh = pt.latitude >= 20.3 &&
+          pt.latitude <= 26.8 &&
+          pt.longitude >= 88.0 &&
+          pt.longitude <= 92.8;
+      if (!inBangladesh) {
+        setState(() => _locating = false);
+        _resetView();
+        final isBn = context.read<AppState>().isBn;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isBn
+                  ? 'আপনার জিপিএস অবস্থান বাংলাদেশের বাইরে। বাংলাদেশের মানচিত্র দেখানো হচ্ছে।'
+                  : 'Your GPS location is outside Bangladesh. Showing Bangladesh map.',
+            ),
+          ),
+        );
+        return;
+      }
       setState(() {
         _pinnedPoint = pt;
         _locating = false;
@@ -219,30 +247,44 @@ class _MapScreenState extends State<MapScreen> {
               minZoom: 5.5,
               maxZoom: 16.0,
               backgroundColor: RokkhaColors.page,
+              cameraConstraint: CameraConstraint.contain(
+                bounds: LatLngBounds(
+                  const LatLng(20.0, 87.5),
+                  const LatLng(27.2, 93.2),
+                ),
+              ),
               onTap: _handleMapTap,
             ),
             children: [
-              // Soft muted OpenStreetMap base layer matching website look
+              // Crisp OpenStreetMap base layer inside Bangladesh
               TileLayer(
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.rokkha.rokkha_mobile',
                 maxZoom: 18,
-                tileBuilder: (context, tileWidget, tile) => Opacity(
-                  opacity: 0.45,
-                  child: tileWidget,
-                ),
               ),
 
-              // 64 District Polygons
+              // Mask out everything outside Bangladesh borders
+              if (_mask != null)
+                PolygonLayer(
+                  polygons: [
+                    Polygon(
+                      points: _mask!.outer,
+                      holePointsList: _mask!.holes,
+                      color: RokkhaColors.page,
+                    ),
+                  ],
+                ),
+
+              // 64 District Polygons (translucent tints so OSM locations stay clear)
               PolygonLayer(
                 polygons: [
                   for (final d in state.districts)
                     for (final ring in d.polygons)
                       Polygon(
                         points: ring,
-                        color: _colorForDistrict(d, state).withAlpha(185),
-                        borderColor: RokkhaColors.forestDeep.withAlpha(110),
-                        borderStrokeWidth: 0.8,
+                        color: _fillColorForDistrict(d, state),
+                        borderColor: RokkhaColors.forestDeep.withAlpha(140),
+                        borderStrokeWidth: 0.9,
                       ),
                 ],
               ),
@@ -471,6 +513,21 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
           ),
+          if (state.districts.isEmpty && state.navIndex == 1)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Container(
+                  color: RokkhaColors.page.withAlpha(220),
+                  alignment: Alignment.center,
+                  child: BangladeshMapLoader(
+                    isBn: isBn,
+                    showLogo: false,
+                    mapWidth: 150,
+                    repeat: false,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

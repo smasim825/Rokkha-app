@@ -10,6 +10,12 @@
 	<string>Rokkha</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Rokkha uses your location to check local flood risk and find the nearest flood shelters and clinics.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Rokkha uses the camera to share photos and videos in family emergency chats.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Rokkha accesses your photo library to share images and videos in family emergency chats.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Rokkha uses the microphone to record voice messages in family emergency chats.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

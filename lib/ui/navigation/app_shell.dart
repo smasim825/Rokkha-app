@@ -1,18 +1,187 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:vibration/vibration.dart';
 
 import '../../core/theme/rokkha_theme.dart';
 import '../../core/utils/formatters.dart';
+import '../../data/services/shake_sos_service.dart';
 import '../../state/app_state.dart';
 import '../screens/account_screen.dart';
 import '../screens/aid_screen.dart';
+import '../screens/animated_login_screen.dart';
+import '../screens/family_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/map_screen.dart';
+import '../widgets/sos_countdown_overlay.dart';
 import 'animated_bottom_nav.dart';
 
-class AppShell extends StatelessWidget {
-  const AppShell({super.key});
+class AppShell extends StatefulWidget {
+  const AppShell({super.key, this.showStartupOverlay = true});
+
+  final bool showStartupOverlay;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+  final ShakeSosService _shakeService = ShakeSosService();
+
+  bool _isForeground = true;
+  bool _isCountdownActive = false;
+  int _remainingSeconds = 5;
+  Timer? _countdownTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncShakeListener(context.read<AppState>());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final foreground = state == AppLifecycleState.resumed;
+    if (_isForeground != foreground) {
+      _isForeground = foreground;
+      if (mounted) {
+        _syncShakeListener(context.read<AppState>());
+      }
+    }
+  }
+
+  void _syncShakeListener(AppState state) {
+    final shouldListen = _isForeground &&
+        state.isShakeEnabled &&
+        state.myActiveSos == null &&
+        !_isCountdownActive;
+
+    if (shouldListen) {
+      _shakeService.startListening(() {
+        if (mounted) {
+          _startSosCountdown();
+        }
+      });
+    } else {
+      _shakeService.stopListening();
+    }
+  }
+
+  Future<void> _vibratePulse(int durationMs) async {
+    if (kIsWeb) return;
+    try {
+      final hasVibrator = await Vibration.hasVibrator();
+      if (hasVibrator == true) {
+        await Vibration.vibrate(duration: durationMs);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _stopVibration() async {
+    if (kIsWeb) return;
+    try {
+      await Vibration.cancel();
+    } catch (_) {}
+  }
+
+  void _startSosCountdown() {
+    final state = context.read<AppState>();
+    if (_isCountdownActive || state.isSosBusy || state.myActiveSos != null) {
+      return;
+    }
+
+    _countdownTimer?.cancel();
+    setState(() {
+      _isCountdownActive = true;
+      _remainingSeconds = 5;
+    });
+    _syncShakeListener(state);
+    _vibratePulse(500);
+
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_remainingSeconds > 1) {
+        setState(() => _remainingSeconds--);
+        _vibratePulse(300);
+      } else {
+        timer.cancel();
+        _finishCountdownAndActivateSos();
+      }
+    });
+  }
+
+  void _cancelSosCountdown() {
+    _countdownTimer?.cancel();
+    _stopVibration();
+    _shakeService.reset();
+    setState(() {
+      _isCountdownActive = false;
+      _remainingSeconds = 5;
+    });
+    _syncShakeListener(context.read<AppState>());
+  }
+
+  Future<void> _finishCountdownAndActivateSos() async {
+    if (!mounted) return;
+    setState(() {
+      _isCountdownActive = false;
+      _remainingSeconds = 5;
+    });
+    unawaited(_stopVibration());
+    await _executeExistingSos();
+  }
+
+  Future<void> _executeExistingSos() async {
+    final state = context.read<AppState>();
+    final isBn = state.isBn;
+    try {
+      await state.activateSos();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(isBn
+                ? 'জরুরি SOS পাঠানো হয়েছে ও পরিবারকে জানানো হয়েছে।'
+                : 'SOS activated and family notified.'),
+            backgroundColor: RokkhaColors.dangerAccent,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('SOS request failed: $e'),
+            backgroundColor: RokkhaColors.dangerAccent,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        _syncShakeListener(state);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _countdownTimer?.cancel();
+    _stopVibration();
+    _shakeService.stopListening();
+    super.dispose();
+  }
 
   void _openAccount(BuildContext context) {
     Navigator.of(context).push(
@@ -81,6 +250,22 @@ class AppShell extends StatelessWidget {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: RokkhaColors.dangerAccent,
                 ),
+                onPressed: state.isSosBusy || state.myActiveSos != null
+                    ? null
+                    : () {
+                        Navigator.pop(ctx);
+                        _startSosCountdown();
+                      },
+                icon: const Icon(Icons.sos_rounded),
+                label: Text(isBn
+                    ? 'লাইভ SOS পাঠান ও পরিবারকে জানান'
+                    : 'Send Live SOS & Alert Family'),
+              ),
+              const SizedBox(height: 8),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: RokkhaColors.forestDeep,
+                ),
                 onPressed: () => _dial('999'),
                 icon: const Icon(Icons.call),
                 label: Text(isBn
@@ -99,7 +284,7 @@ class AppShell extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: () {
                   Navigator.pop(ctx);
-                  state.setNavIndex(2);
+                  state.setNavIndex(3);
                 },
                 icon: const Icon(Icons.home_work_outlined),
                 label: Text(isBn
@@ -120,21 +305,37 @@ class AppShell extends StatelessWidget {
     final s = state.s;
     final alertCount = state.alertCount;
 
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncShakeListener(state);
+    });
+
     final screens = [
       HomeScreen(onOpenAccount: () => _openAccount(context)),
       const MapScreen(),
+      const FamilyScreen(),
       const AidScreen(),
-      const AccountScreen(),
     ];
     final safeIndex = state.navIndex.clamp(0, screens.length - 1);
 
-    return Scaffold(
+    return Stack(
+      children: [
+        Scaffold(
       extendBody: true,
       appBar: AppBar(
         toolbarHeight: 60,
         backgroundColor: RokkhaColors.page,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         centerTitle: false,
         titleSpacing: 14,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: RokkhaColors.brand,
+          ),
+        ),
         title: Image.asset(
           'assets/images/logo.png',
           height: 36,
@@ -185,7 +386,7 @@ class AppShell extends StatelessWidget {
           const SizedBox(width: 8),
           Center(
             child: Tooltip(
-              message: isBn ? 'সেটিংস ও অ্যাকাউন্ট' : 'Settings & Account',
+              message: isBn ? 'প্রোফাইল ও সেটিংস' : 'Profile & Settings',
               child: InkWell(
                 onTap: () => _openAccount(context),
                 customBorder: const CircleBorder(),
@@ -200,8 +401,8 @@ class AppShell extends StatelessWidget {
                     ),
                   ),
                   child: const Icon(
-                    Icons.settings_outlined,
-                    size: 18,
+                    Icons.person_outline_rounded,
+                    size: 20,
                     color: RokkhaColors.brandStrong,
                   ),
                 ),
@@ -234,17 +435,31 @@ class AppShell extends StatelessWidget {
                 alertCount > 0 ? Formatters.numStr(alertCount, isBn) : null,
           ),
           RokkhaNavItem(
+            icon: Icons.groups_outlined,
+            activeIcon: Icons.groups,
+            label: isBn ? 'পরিবার' : 'Family',
+          ),
+          RokkhaNavItem(
             icon: Icons.night_shelter_outlined,
             activeIcon: Icons.night_shelter,
             label: s.navAid,
           ),
-          RokkhaNavItem(
-            icon: Icons.person_outline,
-            activeIcon: Icons.person,
-            label: isBn ? 'অ্যাকাউন্ট' : 'Account',
-          ),
         ],
       ),
+    ),
+        if (_isCountdownActive)
+          Positioned.fill(
+            child: SosCountdownOverlay(
+              remainingSeconds: _remainingSeconds,
+              onCancel: _cancelSosCountdown,
+              isBn: isBn,
+            ),
+          )
+        else if (widget.showStartupOverlay)
+          const Positioned.fill(
+            child: StartupSplashAndLoginOverlay(),
+          ),
+      ],
     );
   }
 }

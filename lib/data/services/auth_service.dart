@@ -30,7 +30,13 @@ class AuthService {
       '/auth/login',
       body: {'email': email.trim(), 'password': password},
     ) as Map<String, dynamic>;
-    final token = res['access_token'] as String?;
+    final token = (res['token'] ?? res['access_token']) as String?;
+    if (token == null || token.isEmpty) {
+      throw const ApiException(
+        statusCode: 500,
+        message: 'Login response did not include an auth token.',
+      );
+    }
     await _saveToken(token);
     return AccountUser.fromJson(res['user'] as Map<String, dynamic>);
   }
@@ -48,7 +54,13 @@ class AuthService {
         'password': password,
       },
     ) as Map<String, dynamic>;
-    final token = res['access_token'] as String?;
+    final token = (res['token'] ?? res['access_token']) as String?;
+    if (token == null || token.isEmpty) {
+      throw const ApiException(
+        statusCode: 500,
+        message: 'Registration response did not include an auth token.',
+      );
+    }
     await _saveToken(token);
     return AccountUser.fromJson(res['user'] as Map<String, dynamic>);
   }
