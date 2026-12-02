@@ -123,10 +123,14 @@ class StreamChatService {
   String? _formatLastMessage(Message? msg, String? currentUserId) {
     if (msg == null) return null;
     final hasImage = msg.attachments.any((a) => a.type == 'image');
+    final hasVoice = msg.attachments
+        .any((a) => a.type == 'voiceRecording' || a.type == 'audio');
     final rawText = (msg.text ?? '').trim();
     final contentSnippet = hasImage
         ? (rawText.isNotEmpty ? '📷 $rawText' : '📷 Photo')
-        : (rawText.isNotEmpty ? rawText : 'Message');
+        : hasVoice
+            ? '🎤 Voice message'
+            : (rawText.isNotEmpty ? rawText : 'Message');
 
     final reactions = msg.latestReactions;
     if (reactions != null && reactions.isNotEmpty) {

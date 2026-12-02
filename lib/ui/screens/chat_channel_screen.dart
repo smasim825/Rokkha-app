@@ -1,8 +1,14 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:record/record.dart';
 import 'package:stream_chat_flutter/stream_chat_flutter.dart';
 
 import '../../core/theme/rokkha_theme.dart';
@@ -39,18 +45,31 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
   final TextEditingController _msgCtrl = TextEditingController();
   final ScrollController _scrollCtrl = ScrollController();
   final FocusNode _inputFocus = FocusNode();
+  final AudioRecorder _recorder = AudioRecorder();
 
   Message? _replyingTo;
   bool _sending = false;
+  bool _hasText = false;
+  bool _isRecording = false;
+  int _recordSeconds = 0;
+  Timer? _recordTimer;
 
   @override
   void initState() {
     super.initState();
+    _msgCtrl.addListener(() {
+      final has = _msgCtrl.text.trim().isNotEmpty;
+      if (has != _hasText && mounted) {
+        setState(() => _hasText = has);
+      }
+    });
     _initChannel();
   }
 
   @override
   void dispose() {
+    _recordTimer?.cancel();
+    _recorder.dispose();
     _msgCtrl.dispose();
     _scrollCtrl.dispose();
     _inputFocus.dispose();
@@ -209,6 +228,118 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
       }
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _startVoiceRecording() async {
+    if (_sending || _isRecording) return;
+    try {
+      final permitted = await _recorder.hasPermission();
+      if (!permitted) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Microphone permission is required for voice messages.'),
+              backgroundColor: RokkhaColors.dangerAccent,
+            ),
+          );
+        }
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final path =
+          '${dir.path}/rokkha_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(
+        const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 96000),
+        path: path,
+      );
+      _recordTimer?.cancel();
+      setState(() {
+        _isRecording = true;
+        _recordSeconds = 0;
+      });
+      _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted && _isRecording) {
+          setState(() => _recordSeconds++);
+        }
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not start recording: $e'),
+            backgroundColor: RokkhaColors.dangerAccent,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _cancelVoiceRecording() async {
+    _recordTimer?.cancel();
+    setState(() {
+      _isRecording = false;
+      _recordSeconds = 0;
+    });
+    try {
+      final path = await _recorder.stop();
+      if (path != null) {
+        final f = File(path);
+        if (await f.exists()) await f.delete();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _stopAndSendVoiceRecording() async {
+    final ch = _channel;
+    if (ch == null || !_isRecording) return;
+    _recordTimer?.cancel();
+    setState(() {
+      _isRecording = false;
+      _sending = true;
+    });
+    try {
+      final path = await _recorder.stop();
+      if (path == null) return;
+      final file = File(path);
+      if (!await file.exists()) return;
+      final bytes = await file.readAsBytes();
+      final res = await ch.sendFile(
+        AttachmentFile(
+          path: path,
+          name: 'voice_${DateTime.now().millisecondsSinceEpoch}.m4a',
+          size: bytes.length,
+          bytes: bytes,
+        ),
+      );
+      await ch.sendMessage(
+        Message(
+          quotedMessageId: _replyingTo?.id,
+          attachments: [
+            Attachment(
+              type: 'voiceRecording',
+              assetUrl: res.file,
+            ),
+          ],
+        ),
+      );
+      if (mounted) setState(() => _replyingTo = null);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not send voice message: $e'),
+            backgroundColor: RokkhaColors.dangerAccent,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _recordSeconds = 0;
+        });
+      }
     }
   }
 
@@ -793,90 +924,154 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
           child: Container(
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
             color: RokkhaColors.page,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                IconButton(
-                  onPressed: _sending ? null : _openAttachMenu,
-                  icon: const Icon(
-                    Icons.add_circle_outline_rounded,
-                    color: RokkhaColors.forestDeep,
-                    size: 26,
-                  ),
-                ),
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      color: RokkhaColors.surface,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: RokkhaColors.border),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _msgCtrl,
-                            focusNode: _inputFocus,
-                            minLines: 1,
-                            maxLines: 4,
-                            textCapitalization: TextCapitalization.sentences,
-                            decoration: InputDecoration(
-                              hintText: appState.isBn
-                                  ? 'বার্তা লিখুন...'
-                                  : 'Message',
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              contentPadding:
-                                  const EdgeInsets.symmetric(vertical: 10),
-                            ),
-                            onSubmitted: (_) => _sendTextMessage(),
-                          ),
+            child: _isRecording
+                ? Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Cancel recording',
+                        onPressed: _cancelVoiceRecording,
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          color: RokkhaColors.dangerAccent,
+                          size: 26,
                         ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          onPressed: _sending
-                              ? null
-                              : () => _sendPhoto(ImageSource.camera),
-                          icon: const Icon(
-                            Icons.camera_alt_outlined,
-                            color: RokkhaColors.muted,
-                            size: 22,
+                      ),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: RokkhaColors.surface,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                                color: RokkhaColors.dangerAccent.withAlpha(110)),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Material(
-                  color: RokkhaColors.brand,
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    onTap: _sending ? null : _sendTextMessage,
-                    customBorder: const CircleBorder(),
-                    child: Padding(
-                      padding: const EdgeInsets.all(11),
-                      child: _sending
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
+                          child: Row(
+                            children: [
+                              const Icon(Icons.fiber_manual_record,
+                                  color: RokkhaColors.dangerAccent, size: 14),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Recording ${_recordSeconds ~/ 60}:${(_recordSeconds % 60).toString().padLeft(2, '0')}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: RokkhaColors.forestDeep,
+                                ),
                               ),
-                            )
-                          : const Icon(
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Material(
+                        color: RokkhaColors.brand,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          onTap: _stopAndSendVoiceRecording,
+                          customBorder: const CircleBorder(),
+                          child: const Padding(
+                            padding: EdgeInsets.all(11),
+                            child: Icon(
                               Icons.send_rounded,
                               color: Colors.white,
                               size: 20,
                             ),
-                    ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      IconButton(
+                        onPressed: _sending ? null : _openAttachMenu,
+                        icon: const Icon(
+                          Icons.add_circle_outline_rounded,
+                          color: RokkhaColors.forestDeep,
+                          size: 26,
+                        ),
+                      ),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            color: RokkhaColors.surface,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: RokkhaColors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _msgCtrl,
+                                  focusNode: _inputFocus,
+                                  minLines: 1,
+                                  maxLines: 4,
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  decoration: InputDecoration(
+                                    hintText: appState.isBn
+                                        ? 'বার্তা লিখুন...'
+                                        : 'Message',
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    contentPadding:
+                                        const EdgeInsets.symmetric(vertical: 10),
+                                  ),
+                                  onSubmitted: (_) => _sendTextMessage(),
+                                ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: _sending
+                                    ? null
+                                    : () => _sendPhoto(ImageSource.camera),
+                                icon: const Icon(
+                                  Icons.camera_alt_outlined,
+                                  color: RokkhaColors.muted,
+                                  size: 22,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Material(
+                        color: RokkhaColors.brand,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          onTap: _sending
+                              ? null
+                              : (_hasText
+                                  ? _sendTextMessage
+                                  : _startVoiceRecording),
+                          customBorder: const CircleBorder(),
+                          child: Padding(
+                            padding: const EdgeInsets.all(11),
+                            child: _sending
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Icon(
+                                    _hasText
+                                        ? Icons.send_rounded
+                                        : Icons.mic_rounded,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
           ),
         ),
       ],
@@ -1198,6 +1393,16 @@ class _WhatsAppMessageBubble extends StatelessWidget {
                           ),
                         ),
 
+                      // Voice Message Attachments
+                      for (final att in message.attachments.where((a) =>
+                          a.type == 'voiceRecording' || a.type == 'audio'))
+                        if ((att.assetUrl ?? '').isNotEmpty)
+                          _VoiceMessagePlayer(
+                            url: att.assetUrl!,
+                            isMine: isMine,
+                            textColor: textColor,
+                          ),
+
                       // Shared Location Card (with View Location button)
                       if (sharedLocation != null)
                         Container(
@@ -1392,6 +1597,116 @@ class _WhatsAppMessageBubble extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _VoiceMessagePlayer extends StatefulWidget {
+  const _VoiceMessagePlayer({
+    required this.url,
+    required this.isMine,
+    required this.textColor,
+  });
+
+  final String url;
+  final bool isMine;
+  final Color textColor;
+
+  @override
+  State<_VoiceMessagePlayer> createState() => _VoiceMessagePlayerState();
+}
+
+class _VoiceMessagePlayerState extends State<_VoiceMessagePlayer> {
+  final AudioPlayer _player = AudioPlayer();
+  bool _playing = false;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _player.playerStateStream.listen((state) {
+      if (!mounted) return;
+      final completed = state.processingState == ProcessingState.completed;
+      if (completed) {
+        _player.seek(Duration.zero);
+        _player.pause();
+      }
+      setState(() {
+        _playing = state.playing && !completed;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggle() async {
+    try {
+      if (_playing) {
+        await _player.pause();
+      } else {
+        if (!_loaded) {
+          await _player.setUrl(widget.url);
+          _loaded = true;
+        }
+        await _player.play();
+      }
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 190,
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      child: Row(
+        children: [
+          InkWell(
+            onTap: _toggle,
+            borderRadius: BorderRadius.circular(20),
+            child: CircleAvatar(
+              radius: 17,
+              backgroundColor:
+                  widget.isMine ? Colors.white24 : RokkhaColors.brandSoft,
+              child: Icon(
+                _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                color: widget.isMine ? Colors.white : RokkhaColors.forestDeep,
+                size: 22,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Voice message',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: widget.textColor,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                LinearProgressIndicator(
+                  value: _playing ? null : 0.0,
+                  minHeight: 3,
+                  backgroundColor:
+                      widget.isMine ? Colors.white24 : RokkhaColors.border,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    widget.isMine ? Colors.white : RokkhaColors.brand,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
