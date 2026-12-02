@@ -417,169 +417,179 @@ class _StartupSplashAndLoginOverlayState
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+                padding: const EdgeInsets.only(bottom: 16),
                 children: [
-                  Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Image.asset(
-                          'assets/images/app_icon.png',
-                          width: 48,
-                          height: 48,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 16, 22, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
-                            Text(
-                              isBn ? 'রক্ষা-তে স্বাগতম' : 'Welcome to Rokkha',
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                                color: RokkhaColors.forestDeep,
-                              ),
+                            Image.asset(
+                              'assets/images/logo.png',
+                              height: 28,
+                              fit: BoxFit.contain,
                             ),
-                            Text(
-                              isBn
-                                  ? 'শুরু করার আগে অনুমতি ও শর্তাবলী নিশ্চিত করুন'
-                                  : 'Review safety permissions & terms before continuing',
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: RokkhaColors.muted,
+                            const Spacer(),
+                            InkWell(
+                              onTap: state.toggleLanguage,
+                              borderRadius: BorderRadius.circular(20),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: RokkhaColors.surface,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: RokkhaColors.border),
+                                ),
+                                child: Text(
+                                  isBn ? 'বাংলা / EN' : 'EN / বাংলা',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: RokkhaColors.forestDeep,
+                                  ),
+                                ),
                               ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 22),
-
-                  // Location permission card
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: RokkhaColors.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: RokkhaColors.border),
-                    ),
-                    child: Row(
-                      children: [
-                        const CircleAvatar(
-                          backgroundColor: RokkhaColors.brandSoft,
-                          child: Icon(Icons.location_on_outlined,
-                              color: RokkhaColors.brand),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isBn ? 'অবস্থানের অনুমতি' : 'Location Access',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: RokkhaColors.forestDeep,
-                                ),
-                              ),
-                              Text(
-                                isBn
-                                    ? 'নিকটস্থ আশ্রয়কেন্দ্র ও SOS লোকেশনের জন্য প্রয়োজন'
-                                    : 'Used for local flood checks, shelters & SOS coordinates',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: RokkhaColors.muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        if (_locationStatus == 'granted')
-                          const Icon(Icons.check_circle,
-                              color: RokkhaColors.brand)
-                        else
-                          OutlinedButton(
-                            onPressed: _requestLocationPermission,
-                            child: Text(isBn ? 'অনুমতি দিন' : 'Allow'),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Shake-to-SOS permission/toggle card
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: RokkhaColors.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: RokkhaColors.border),
-                    ),
-                    child: SwitchListTile(
-                      activeThumbColor: RokkhaColors.brand,
-                      secondary: const CircleAvatar(
-                        backgroundColor: RokkhaColors.dangerSoft,
-                        child: Icon(Icons.vibration_rounded,
-                            color: RokkhaColors.dangerAccent),
-                      ),
-                      title: Text(
-                        isBn ? 'ফোন ঝাঁকিয়ে SOS' : 'Shake-to-SOS',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: RokkhaColors.forestDeep,
-                        ),
-                      ),
-                      subtitle: Text(
-                        isBn
-                            ? 'অ্যাপ খোলা অবস্থায় দ্রুত ৩ বার ঝাঁকালে ৫ সেকেন্ডের SOS শুরু হবে'
-                            : 'Shake 3 times quickly while app is open to trigger 5s SOS countdown',
-                        style: const TextStyle(
-                            fontSize: 12, color: RokkhaColors.muted),
-                      ),
-                      value: state.isShakeEnabled,
-                      onChanged: (v) => state.updateShakeSetting(v),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Terms & Conditions card
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: RokkhaColors.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: RokkhaColors.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+                        const SizedBox(height: 16),
                         Text(
-                          isBn
-                              ? 'শর্তাবলী ও নিরাপত্তা বিজ্ঞপ্তি'
-                              : 'Terms & Safety Notice',
+                          isBn ? 'রক্ষা-তে স্বাগতম' : 'Welcome to Rokkha',
                           style: const TextStyle(
+                            fontSize: 26,
                             fontWeight: FontWeight.w800,
                             color: RokkhaColors.forestDeep,
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 4),
                         Text(
                           isBn
-                              ? 'রক্ষা জেলাভিত্তিক এআই পূর্বাভাস ও জরুরি সমন্বয় সুবিধা দেয়। চরম দুর্যোগে সর্বদা ৯৯৯ ও স্থানীয় প্রশাসনের নির্দেশনা অনুসরণ করুন।'
-                              : 'Rokkha provides AI district flood forecasts, family chat, and emergency SOS coordination. Always follow official local authority instructions and call 999 in life-threatening emergencies.',
+                              ? 'বন্যার সময় আপনার সুরক্ষার জন্য দ্রুত সেটআপ।'
+                              : 'Quick setup to keep you safe during floods.',
                           style: const TextStyle(
-                            fontSize: 12.5,
-                            color: RokkhaColors.ink,
-                            height: 1.45,
+                            fontSize: 13.5,
+                            color: RokkhaColors.muted,
                           ),
                         ),
-                        const SizedBox(height: 8),
+                      ],
+                    ),
+                  ),
+                  Image.asset(
+                    'assets/images/WhatsApp Image 2026-12-03 at 01.05.28.jpeg',
+                    width: double.infinity,
+                    height: 175,
+                    fit: BoxFit.cover,
+                  ),
+                  const SizedBox(height: 18),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    child: Column(
+                      children: [
+                        // Location permission card
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: RokkhaColors.surface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: RokkhaColors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              const CircleAvatar(
+                                backgroundColor: RokkhaColors.brandSoft,
+                                child: Icon(Icons.location_on_outlined,
+                                    color: RokkhaColors.brand),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      isBn
+                                          ? 'অবস্থানের অনুমতি'
+                                          : 'Location Access',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 15,
+                                        color: RokkhaColors.forestDeep,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      isBn
+                                          ? 'নিকটস্থ আশ্রয়কেন্দ্র ও SOS লোকেশনের জন্য'
+                                          : 'Find nearby shelters & send SOS location',
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        color: RokkhaColors.muted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              if (_locationStatus == 'granted')
+                                const Icon(Icons.check_circle,
+                                    color: RokkhaColors.brand)
+                              else
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: RokkhaColors.forestDeep,
+                                    foregroundColor: Colors.white,
+                                    shape: const StadiumBorder(),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 16, vertical: 8),
+                                  ),
+                                  onPressed: _requestLocationPermission,
+                                  child: Text(isBn ? 'অনুমতি দিন' : 'Allow'),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Shake-to-SOS permission/toggle card
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: RokkhaColors.surface,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: RokkhaColors.border),
+                          ),
+                          child: SwitchListTile(
+                            activeThumbColor: RokkhaColors.brand,
+                            secondary: const CircleAvatar(
+                              backgroundColor: RokkhaColors.dangerSoft,
+                              child: Icon(Icons.vibration_rounded,
+                                  color: RokkhaColors.dangerAccent),
+                            ),
+                            title: Text(
+                              isBn ? 'ফোন ঝাঁকিয়ে SOS' : 'Shake-to-SOS',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                                color: RokkhaColors.forestDeep,
+                              ),
+                            ),
+                            subtitle: Text(
+                              isBn
+                                  ? 'অ্যাপ খোলা অবস্থায় দ্রুত ৩ বার ঝাঁকালে ৫ সেকেন্ডের SOS শুরু হবে'
+                                  : 'Shake phone 3 times for instant emergency alert',
+                              style: const TextStyle(
+                                  fontSize: 12.5, color: RokkhaColors.muted),
+                            ),
+                            value: state.isShakeEnabled,
+                            onChanged: (v) => state.updateShakeSetting(v),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+
+                        // Terms & Safety Notice checkbox
                         CheckboxListTile(
                           contentPadding: EdgeInsets.zero,
                           controlAffinity: ListTileControlAffinity.leading,
@@ -589,8 +599,8 @@ class _StartupSplashAndLoginOverlayState
                               setState(() => _acceptedTerms = val ?? false),
                           title: Text(
                             isBn
-                                ? 'আমি রক্ষার শর্তাবলী ও নিরাপত্তা নির্দেশিকা মেনে নিচ্ছি'
-                                : 'I agree to Rokkha Terms & Emergency Safety Notice',
+                                ? 'আমি রক্ষার শর্তাবলী ও নিরাপত্তা নির্দেশিকা মেনে নিচ্ছি (জরুরি প্রয়োজনে ৯৯৯ কল করুন)'
+                                : 'I agree to the Terms & Safety Notice (Call 999 in emergencies)',
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
@@ -724,7 +734,6 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
     final mq = MediaQuery.of(context);
     final topPad = mq.padding.top;
     final keyboardInset = mq.viewInsets.bottom;
-    final headerHeight = topPad + 205;
 
     return GestureDetector(
       onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
@@ -733,35 +742,130 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
         color: RokkhaColors.page,
         child: Stack(
           children: [
-            // Main scrollable login form
+            // Full-screen wave illustration background
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/WhatsApp Image 2026-12-03 at 01.26.08.jpeg',
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
+              ),
+            ),
+
+            // Main scrollable login layout
             Positioned.fill(
               child: SingleChildScrollView(
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: EdgeInsets.fromLTRB(
-                  24,
-                  headerHeight + 8,
-                  24,
-                  keyboardInset + 56,
+                  20,
+                  topPad + 22,
+                  20,
+                  keyboardInset + 36,
                 ),
-              child: FadeTransition(
-                opacity: _formFade,
-                child: SlideTransition(
-                  position: _formSlide,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        widget.isRegister
-                            ? (isBn ? 'নিবন্ধন করুন' : 'Sign Up')
-                            : (isBn ? 'সাইন ইন' : 'Login'),
-                        style: const TextStyle(
-                          fontSize: 30,
-                          fontWeight: FontWeight.w800,
-                          color: RokkhaColors.forestDeep,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Top-left Rokkha logo & welcome text over cream sky
+                    AnimatedBuilder(
+                      animation: _enterCtrl,
+                      builder: (context, child) {
+                        return Transform.translate(
+                          offset: Offset(0, -24 * (1.0 - _headerSlide.value)),
+                          child: Opacity(
+                            opacity: _logoLift.value,
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Image.asset(
+                              'assets/images/logo.png',
+                              height: 32,
+                              fit: BoxFit.contain,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              widget.isRegister
+                                  ? (isBn ? 'শুরু করুন!' : 'Create account')
+                                  : (isBn ? 'স্বাগতম!' : 'Welcome back!'),
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: RokkhaColors.forestDeep,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              widget.isRegister
+                                  ? (isBn
+                                      ? 'নিবন্ধন করতে তথ্য দিন।'
+                                      : 'Sign up to get started.')
+                                  : (isBn
+                                      ? 'চালিয়ে যেতে সাইন ইন করুন।'
+                                      : 'Sign in to continue.'),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: RokkhaColors.forestDeep,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Container(
+                              width: 44,
+                              height: 2.5,
+                              decoration: BoxDecoration(
+                                color: RokkhaColors.forestDeep,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 20),
+                    ),
+                    const SizedBox(height: 26),
+
+                    // Frosted cream login card
+                    FadeTransition(
+                      opacity: _formFade,
+                      child: SlideTransition(
+                        position: _formSlide,
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                          decoration: BoxDecoration(
+                            color: const Color(0xECF3F1E8),
+                            borderRadius: BorderRadius.circular(26),
+                            border: Border.all(
+                              color: Colors.white.withAlpha(180),
+                              width: 1.2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withAlpha(35),
+                                blurRadius: 24,
+                                offset: const Offset(0, 10),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Center(
+                                child: Text(
+                                  widget.isRegister
+                                      ? (isBn ? 'নিবন্ধন করুন' : 'Sign Up')
+                                      : (isBn ? 'সাইন ইন' : 'Login'),
+                                  style: const TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w800,
+                                    color: RokkhaColors.forestDeep,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 18),
                       if (widget.error != null) ...[
                         Container(
                           padding: const EdgeInsets.all(12),
@@ -993,89 +1097,36 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
-                      TextButton(
-                        onPressed: widget.onSkip,
-                        child: Text(
-                          isBn
-                              ? 'অতিথি হিসেবে চালিয়ে যান (জরুরি অ্যাক্সেস) →'
-                              : 'Continue as guest (Emergency Access) →',
-                          style: const TextStyle(
-                            color: RokkhaColors.brandStrong,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        height: 44,
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            backgroundColor: RokkhaColors.brandSoft,
+                            foregroundColor: RokkhaColors.forestDeep,
+                            shape: const StadiumBorder(),
+                          ),
+                          onPressed: widget.onSkip,
+                          child: Text(
+                            isBn
+                                ? 'অতিথি হিসেবে চালিয়ে যান (জরুরি অ্যাক্সেস) →'
+                                : 'Continue as guest (Emergency Access) →',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12.5,
+                            ),
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ),
-
-          // Curved top header with Rokkha logo & welcome text safely inside green
-          AnimatedBuilder(
-            animation: _enterCtrl,
-            builder: (context, child) {
-              return Transform.translate(
-                offset: Offset(0, -60 * (1.0 - _headerSlide.value)),
-                child: child,
-              );
-            },
-            child: ClipPath(
-              clipper: _CurvedHeaderClipper(),
-              child: Container(
-                height: headerHeight,
-                width: double.infinity,
-                color: RokkhaColors.forestDeep,
-                padding: EdgeInsets.fromLTRB(24, topPad + 16, 72, 56),
-                child: AnimatedBuilder(
-                  animation: _logoLift,
-                  builder: (context, child) {
-                    return Transform.translate(
-                      offset: Offset(0, 70 * (1.0 - _logoLift.value)),
-                      child: Opacity(
-                        opacity: _logoLift.value,
-                        child: child,
-                      ),
-                    );
-                  },
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: RokkhaColors.page,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Image.asset(
-                          'assets/images/logo.png',
-                          height: 28,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        isBn
-                            ? 'স্বাগতম! চালিয়ে যেতে সাইন ইন করুন।'
-                            : 'Welcome back! Sign in to continue.',
-                        maxLines: 2,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
           if (keyboardInset > 0)
             Positioned(
               left: 0,
@@ -1140,24 +1191,4 @@ class _FieldLabel extends StatelessWidget {
       ),
     );
   }
-}
-
-class _CurvedHeaderClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    final path = Path();
-    path.lineTo(0, size.height * 0.88);
-    path.quadraticBezierTo(
-      size.width * 0.58,
-      size.height * 1.04,
-      size.width,
-      size.height * 0.42,
-    );
-    path.lineTo(size.width, 0);
-    path.close();
-    return path;
-  }
-
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }

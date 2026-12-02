@@ -84,118 +84,8 @@ class HomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Hero Illustration with Overlaid Pill Badge & Headline
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
-                  child: Container(
-                    height: 268,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: RokkhaColors.page,
-                      border: Border.all(color: RokkhaColors.border),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Positioned(
-                          left: 14,
-                          right: -14,
-                          top: 0,
-                          bottom: 0,
-                          child: Image.asset(
-                            'assets/images/hero.png',
-                            fit: BoxFit.cover,
-                            alignment: Alignment.centerRight,
-                          ),
-                        ),
-                        // Smooth cream blend on the left edge so shifting the map right leaves no seam
-                        const DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.centerLeft,
-                              end: Alignment.centerRight,
-                              colors: [
-                                Color(0xFFF4EFE4),
-                                Color(0xE6F4EFE4),
-                                Color(0x00F4EFE4),
-                              ],
-                              stops: [0.0, 0.10, 0.36],
-                            ),
-                          ),
-                        ),
-                        // Left-side text overlay over the cream sky area
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
-                          child: FractionallySizedBox(
-                            alignment: Alignment.topLeft,
-                            widthFactor: 0.44,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 7, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: RokkhaColors.brandSoft
-                                        .withAlpha(235),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: RokkhaColors.brand.withAlpha(70),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 5,
-                                        height: 5,
-                                        decoration: const BoxDecoration(
-                                          color: RokkhaColors.brand,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Flexible(
-                                        child: Text(
-                                          isBn
-                                              ? 'বন্যা পূর্বাভাস'
-                                              : 'AI FLOOD FORECAST',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: RokkhaColors.brandStrong,
-                                            fontSize: 8.5,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: 0.3,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  isBn
-                                      ? 'পানি বাড়ার আগেই আগাম প্রস্তুতি — বন্যা থেকে জানমাল সুরক্ষায় \'রক্ষা\'।'
-                                      : 'Intelligent flood foresight to protect lives before waters rise.',
-                                  style: const TextStyle(
-                                    color: RokkhaColors.forestDeep,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.15,
-                                    letterSpacing: -0.25,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                // Hero Carousel (hero.png + new wave illustration) with indicator dots
+                _HeroCarouselCard(isBn: isBn),
                 const SizedBox(height: 14),
 
                 // Primary & Secondary CTAs (matching reference pill cards)
@@ -792,6 +682,217 @@ class _HotlinePill extends StatelessWidget {
                 fontWeight: FontWeight.w800,
                 fontSize: 13.5,
                 color: selected ? Colors.white : RokkhaColors.forestDeep,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroCarouselCard extends StatefulWidget {
+  const _HeroCarouselCard({required this.isBn});
+
+  final bool isBn;
+
+  @override
+  State<_HeroCarouselCard> createState() => _HeroCarouselCardState();
+}
+
+class _HeroCarouselCardState extends State<_HeroCarouselCard> {
+  final PageController _pageCtrl = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _pageCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isBn = widget.isBn;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        height: 268,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: RokkhaColors.page,
+          border: Border.all(color: RokkhaColors.border),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Stack(
+          children: [
+            PageView(
+              controller: _pageCtrl,
+              onPageChanged: (i) => setState(() => _page = i),
+              children: [
+                // Slide 1: Map hero
+                Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Positioned(
+                      left: 14,
+                      right: -14,
+                      top: 0,
+                      bottom: 0,
+                      child: Image.asset(
+                        'assets/images/hero.png',
+                        fit: BoxFit.cover,
+                        alignment: Alignment.centerRight,
+                      ),
+                    ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [
+                            Color(0xFFF4EFE4),
+                            Color(0xE6F4EFE4),
+                            Color(0x00F4EFE4),
+                          ],
+                          stops: [0.0, 0.10, 0.36],
+                        ),
+                      ),
+                    ),
+                    _HeroOverlayText(
+                      badge: isBn ? 'বন্যা পূর্বাভাস' : 'AI FLOOD FORECAST',
+                      headline: isBn
+                          ? 'পানি বাড়ার আগেই আগাম প্রস্তুতি — বন্যা থেকে জানমাল সুরক্ষায় \'রক্ষা\'।'
+                          : 'Intelligent flood foresight to protect lives before waters rise.',
+                    ),
+                  ],
+                ),
+                // Slide 2: New wave & safe house artwork
+                Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset(
+                      'assets/images/WhatsApp Image 2026-12-03 at 01.05.28.jpeg',
+                      fit: BoxFit.cover,
+                      alignment: Alignment.centerRight,
+                    ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [
+                            Color(0xECF4EFE4),
+                            Color(0xC8F4EFE4),
+                            Color(0x00F4EFE4),
+                          ],
+                          stops: [0.0, 0.34, 0.65],
+                        ),
+                      ),
+                    ),
+                    _HeroOverlayText(
+                      badge: isBn ? 'সতর্কতা ও প্রস্তুতি' : 'FAMILY SAFETY & SOS',
+                      headline: isBn
+                          ? 'বিপদের মুহূর্তে পরিবার ও নিকটস্থ আশ্রয়কেন্দ্রের সাথে যুক্ত থাকুন।'
+                          : 'Stay connected with family & reach safe shelters faster.',
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            Positioned(
+              left: 14,
+              bottom: 12,
+              child: Row(
+                children: List.generate(2, (i) {
+                  final active = _page == i;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    margin: const EdgeInsets.only(right: 6),
+                    width: active ? 16 : 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: active
+                          ? RokkhaColors.forestDeep
+                          : RokkhaColors.forestDeep.withAlpha(70),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroOverlayText extends StatelessWidget {
+  const _HeroOverlayText({
+    required this.badge,
+    required this.headline,
+  });
+
+  final String badge;
+  final String headline;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 24),
+      child: FractionallySizedBox(
+        alignment: Alignment.topLeft,
+        widthFactor: 0.46,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(
+                color: RokkhaColors.brandSoft.withAlpha(235),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: RokkhaColors.brand.withAlpha(70),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 5,
+                    height: 5,
+                    decoration: const BoxDecoration(
+                      color: RokkhaColors.brand,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      badge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: RokkhaColors.brandStrong,
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              headline,
+              style: const TextStyle(
+                color: RokkhaColors.forestDeep,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                height: 1.15,
+                letterSpacing: -0.25,
               ),
             ),
           ],
