@@ -98,17 +98,20 @@ class HomeScreen extends StatelessWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.asset(
-                          'assets/images/hero.png',
-                          fit: BoxFit.cover,
-                          alignment: Alignment.centerRight,
+                        Transform.translate(
+                          offset: const Offset(28, 0),
+                          child: Image.asset(
+                            'assets/images/hero.png',
+                            fit: BoxFit.cover,
+                            alignment: Alignment.centerRight,
+                          ),
                         ),
                         // Left-side text overlay over the cream sky area
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
                           child: FractionallySizedBox(
                             alignment: Alignment.topLeft,
-                            widthFactor: 0.54,
+                            widthFactor: 0.48,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -161,7 +164,7 @@ class HomeScreen extends StatelessWidget {
                                       : 'Intelligent flood foresight to protect lives before waters rise.',
                                   style: const TextStyle(
                                     color: RokkhaColors.forestDeep,
-                                    fontSize: 18,
+                                    fontSize: 17,
                                     fontWeight: FontWeight.w800,
                                     height: 1.15,
                                     letterSpacing: -0.25,
