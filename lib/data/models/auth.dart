@@ -2,6 +2,105 @@ import 'asset.dart';
 import 'geospatial.dart';
 import 'prediction.dart';
 
+class EmergencyContact {
+  const EmergencyContact({
+    required this.name,
+    required this.phone,
+    this.relation,
+  });
+
+  final String name;
+  final String phone;
+  final String? relation;
+
+  factory EmergencyContact.fromJson(Map<String, dynamic> json) {
+    return EmergencyContact(
+      name: json['name'] as String? ?? '',
+      phone: json['phone'] as String? ?? '',
+      relation: json['relation'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'phone': phone,
+        if (relation != null && relation!.trim().isNotEmpty)
+          'relation': relation!.trim(),
+      };
+}
+
+class MedicalProfile {
+  const MedicalProfile({
+    this.bloodGroup,
+    this.medicalNotes,
+    this.assistanceNeeds,
+  });
+
+  final String? bloodGroup;
+  final String? medicalNotes;
+  final String? assistanceNeeds;
+
+  factory MedicalProfile.fromJson(Map<String, dynamic> json) {
+    return MedicalProfile(
+      bloodGroup: json['blood_group'] as String?,
+      medicalNotes: json['medical_notes'] as String?,
+      assistanceNeeds: json['assistance_needs'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'blood_group': bloodGroup,
+        'medical_notes': medicalNotes,
+        'assistance_needs': assistanceNeeds,
+      };
+}
+
+class PhoneOtpPayload {
+  const PhoneOtpPayload({
+    required this.phone,
+    required this.expiresInSeconds,
+    required this.deliveryMode,
+    this.demoOtp,
+  });
+
+  final String phone;
+  final int expiresInSeconds;
+  final String deliveryMode;
+  final String? demoOtp;
+
+  factory PhoneOtpPayload.fromJson(Map<String, dynamic> json) {
+    return PhoneOtpPayload(
+      phone: json['phone'] as String? ?? '',
+      expiresInSeconds: (json['expires_in_seconds'] as num?)?.toInt() ?? 300,
+      deliveryMode: json['delivery_mode'] as String? ?? 'demo',
+      demoOtp: json['demo_otp'] as String?,
+    );
+  }
+}
+
+class UserSessionItem {
+  const UserSessionItem({
+    required this.id,
+    required this.createdAt,
+    required this.expiresAt,
+    required this.isCurrent,
+  });
+
+  final String id;
+  final String createdAt;
+  final String expiresAt;
+  final bool isCurrent;
+
+  factory UserSessionItem.fromJson(Map<String, dynamic> json) {
+    return UserSessionItem(
+      id: json['id'] as String? ?? '',
+      createdAt: json['created_at'] as String? ?? '',
+      expiresAt: json['expires_at'] as String? ?? '',
+      isCurrent: json['is_current'] as bool? ?? false,
+    );
+  }
+}
+
 class AccountUser {
   const AccountUser({
     required this.id,
@@ -9,6 +108,10 @@ class AccountUser {
     required this.email,
     required this.role,
     this.phone,
+    this.phoneVerified = false,
+    this.avatarUrl,
+    this.emergencyContacts = const [],
+    this.medicalProfile,
     this.teamName,
     this.teamOrg,
     this.lng,
@@ -26,6 +129,10 @@ class AccountUser {
   final String email;
   final String role; // "user" | "rescuer" | "admin"
   final String? phone;
+  final bool phoneVerified;
+  final String? avatarUrl;
+  final List<EmergencyContact> emergencyContacts;
+  final MedicalProfile? medicalProfile;
   final String? teamName;
   final String? teamOrg;
   final double? lng;
@@ -42,12 +149,23 @@ class AccountUser {
     final loc = json['location'] as Map<String, dynamic>?;
     final coords = loc?['coordinates'] as List<dynamic>?;
     final dist = json['district'] as Map<String, dynamic>?;
+    final rawContacts = json['emergency_contacts'] as List<dynamic>?;
+    final rawMed = json['medical_profile'] as Map<String, dynamic>?;
     return AccountUser(
       id: (json['id'] ?? json['_id'] ?? '').toString(),
       name: json['name'] as String? ?? '',
       email: json['email'] as String? ?? '',
       role: json['role'] as String? ?? 'user',
       phone: json['phone'] as String?,
+      phoneVerified: json['phone_verified'] as bool? ?? false,
+      avatarUrl: json['avatar_url'] as String?,
+      emergencyContacts: rawContacts
+              ?.map((e) =>
+                  EmergencyContact.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
+      medicalProfile:
+          rawMed != null ? MedicalProfile.fromJson(rawMed) : null,
       teamName: team?['name'] as String?,
       teamOrg: team?['organization'] as String?,
       lng: coords != null && coords.isNotEmpty

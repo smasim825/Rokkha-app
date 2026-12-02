@@ -14,7 +14,7 @@ class ShakeSosService {
   });
 
   /// Minimum magnitude delta (m/s²) required to count a shake.
-  final double threshold;
+  double threshold;
 
   /// Minimum time (ms) between two counted shakes.
   final int debounceMs;

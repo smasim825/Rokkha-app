@@ -8,7 +8,7 @@ import 'package:rokkha_mobile/data/models/family_chat.dart';
 import 'package:rokkha_mobile/data/services/shake_sos_service.dart';
 import 'package:rokkha_mobile/state/app_state.dart';
 import 'package:rokkha_mobile/ui/navigation/app_shell.dart';
-import 'package:rokkha_mobile/ui/screens/account_screen.dart';
+import 'package:rokkha_mobile/ui/screens/emergency_safety_settings_pages.dart';
 import 'package:rokkha_mobile/ui/widgets/sos_countdown_overlay.dart';
 
 class FakeSosAppState extends AppState {
@@ -189,13 +189,13 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider<AppState>.value(
           value: state,
-          child: const MaterialApp(home: AccountScreen()),
+          child: const MaterialApp(home: ShakeSosSettingsPage()),
         ),
       );
       await tester.pump();
 
       expect(state.isShakeEnabled, isTrue);
-      await tester.tap(find.text('Shake-to-SOS'));
+      await tester.tap(find.text('Enable Shake-to-SOS'));
       await tester.pump();
       expect(state.isShakeEnabled, isFalse);
     });

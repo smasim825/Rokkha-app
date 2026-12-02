@@ -40,6 +40,13 @@ class AppState extends ChangeNotifier {
 
   static const _langPrefKey = 'rokkha_lang_bn';
   static const _shakePrefKey = 'rokkha_shake_sos_enabled';
+  static const _shakeSensKey = 'rokkha_shake_sensitivity';
+  static const _countdownKey = 'rokkha_sos_countdown_sec';
+  static const _locSharingKey = 'rokkha_location_sharing_enabled';
+  static const _notifFloodKey = 'rokkha_notif_flood';
+  static const _notifSosKey = 'rokkha_notif_sos';
+  static const _notifRescueKey = 'rokkha_notif_rescue';
+  static const _notifCommunityKey = 'rokkha_notif_community';
 
   bool _isBn = false;
   bool get isBn => _isBn;
@@ -47,6 +54,32 @@ class AppState extends ChangeNotifier {
 
   bool _isShakeEnabled = true;
   bool get isShakeEnabled => _isShakeEnabled;
+
+  String _shakeSensitivity = 'medium'; // 'low' | 'medium' | 'high'
+  String get shakeSensitivity => _shakeSensitivity;
+  double get shakeThreshold => switch (_shakeSensitivity) {
+        'low' => 22.0,
+        'high' => 10.0,
+        _ => 15.0,
+      };
+
+  int _sosCountdownSeconds = 5;
+  int get sosCountdownSeconds => _sosCountdownSeconds;
+
+  bool _locationSharingEnabled = true;
+  bool get locationSharingEnabled => _locationSharingEnabled;
+
+  bool _notifFloodWarnings = true;
+  bool get notifFloodWarnings => _notifFloodWarnings;
+
+  bool _notifFamilySos = true;
+  bool get notifFamilySos => _notifFamilySos;
+
+  bool _notifRescueUpdates = true;
+  bool get notifRescueUpdates => _notifRescueUpdates;
+
+  bool _notifCommunitySafety = true;
+  bool get notifCommunitySafety => _notifCommunitySafety;
 
   late String _targetDate;
   String get targetDate => _targetDate;
@@ -128,6 +161,13 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _isBn = prefs.getBool(_langPrefKey) ?? false;
     _isShakeEnabled = prefs.getBool(_shakePrefKey) ?? true;
+    _shakeSensitivity = prefs.getString(_shakeSensKey) ?? 'medium';
+    _sosCountdownSeconds = prefs.getInt(_countdownKey) ?? 5;
+    _locationSharingEnabled = prefs.getBool(_locSharingKey) ?? true;
+    _notifFloodWarnings = prefs.getBool(_notifFloodKey) ?? true;
+    _notifFamilySos = prefs.getBool(_notifSosKey) ?? true;
+    _notifRescueUpdates = prefs.getBool(_notifRescueKey) ?? true;
+    _notifCommunitySafety = prefs.getBool(_notifCommunityKey) ?? true;
     notifyListeners();
 
     await Future.wait([
@@ -174,6 +214,102 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_shakePrefKey, enabled);
+  }
+
+  Future<void> updateShakeSensitivity(String sensitivity) async {
+    if (_shakeSensitivity == sensitivity) return;
+    _shakeSensitivity = sensitivity;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_shakeSensKey, sensitivity);
+  }
+
+  Future<void> updateSosCountdownSeconds(int seconds) async {
+    if (_sosCountdownSeconds == seconds) return;
+    _sosCountdownSeconds = seconds;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_countdownKey, seconds);
+  }
+
+  Future<void> updateLocationSharingEnabled(bool enabled) async {
+    if (_locationSharingEnabled == enabled) return;
+    _locationSharingEnabled = enabled;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_locSharingKey, enabled);
+  }
+
+  Future<void> updateNotificationPref(String key, bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    switch (key) {
+      case 'flood':
+        _notifFloodWarnings = value;
+        await prefs.setBool(_notifFloodKey, value);
+      case 'sos':
+        _notifFamilySos = value;
+        await prefs.setBool(_notifSosKey, value);
+      case 'rescue':
+        _notifRescueUpdates = value;
+        await prefs.setBool(_notifRescueKey, value);
+      case 'community':
+        _notifCommunitySafety = value;
+        await prefs.setBool(_notifCommunityKey, value);
+    }
+    notifyListeners();
+  }
+
+  Future<void> updateProfile({
+    String? name,
+    String? email,
+    String? avatarUrl,
+    List<EmergencyContact>? emergencyContacts,
+    MedicalProfile? medicalProfile,
+  }) async {
+    _currentUser = await auth.updateProfile(
+      name: name,
+      email: email,
+      avatarUrl: avatarUrl,
+      emergencyContacts: emergencyContacts,
+      medicalProfile: medicalProfile,
+    );
+    notifyListeners();
+  }
+
+  Future<PhoneOtpPayload> requestPhoneOtp(String phone) {
+    return auth.requestPhoneOtp(phone);
+  }
+
+  Future<void> verifyPhoneOtp(String phone, String code) async {
+    _currentUser = await auth.verifyPhoneOtp(phone, code);
+    notifyListeners();
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) {
+    return auth.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
+  }
+
+  Future<List<UserSessionItem>> listSessions() => auth.listSessions();
+
+  Future<int> revokeOtherSessions() => auth.revokeOtherSessions();
+
+  Future<void> deleteAccount() async {
+    await streamChat.disconnect();
+    await auth.deleteAccount();
+    _currentUser = null;
+    _locationReport = null;
+    _familyGroups = const [];
+    _invitations = const [];
+    _activeSosList = const [];
+    _channelPreviews = const {};
+    _familyError = null;
+    notifyListeners();
   }
 
   void setNavIndex(int index) {

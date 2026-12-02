@@ -60,6 +60,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   void _syncShakeListener(AppState state) {
+    _shakeService.threshold = state.shakeThreshold;
     final shouldListen = _isForeground &&
         state.isShakeEnabled &&
         state.myActiveSos == null &&
@@ -102,7 +103,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _countdownTimer?.cancel();
     setState(() {
       _isCountdownActive = true;
-      _remainingSeconds = 5;
+      _remainingSeconds = state.sosCountdownSeconds;
     });
     _syncShakeListener(state);
     _vibratePulse(500);

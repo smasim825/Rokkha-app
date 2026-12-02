@@ -181,6 +181,118 @@ class AuthService {
     return AccountUser.fromJson(res);
   }
 
+  Future<AccountUser> updateProfile({
+    String? name,
+    String? email,
+    String? avatarUrl,
+    List<EmergencyContact>? emergencyContacts,
+    MedicalProfile? medicalProfile,
+  }) async {
+    final token = await getToken();
+    if (token == null) {
+      throw const ApiException(statusCode: 401, message: 'Not signed in');
+    }
+    final res = await _client.patchJson(
+      '/auth/me',
+      token: token,
+      body: {
+        if (name != null) 'name': name.trim(),
+        if (email != null) 'email': email.trim(),
+        'avatar_url': ?avatarUrl,
+        if (emergencyContacts != null)
+          'emergency_contacts':
+              emergencyContacts.map((e) => e.toJson()).toList(),
+        if (medicalProfile != null) 'medical_profile': medicalProfile.toJson(),
+      },
+    ) as Map<String, dynamic>;
+    return AccountUser.fromJson(res);
+  }
+
+  Future<PhoneOtpPayload> requestPhoneOtp(String phone) async {
+    final token = await getToken();
+    if (token == null) {
+      throw const ApiException(statusCode: 401, message: 'Not signed in');
+    }
+    final res = await _client.postJson(
+      '/auth/me/phone/request-otp',
+      token: token,
+      body: {'phone': phone.trim()},
+    ) as Map<String, dynamic>;
+    return PhoneOtpPayload.fromJson(res);
+  }
+
+  Future<AccountUser> verifyPhoneOtp(String phone, String code) async {
+    final token = await getToken();
+    if (token == null) {
+      throw const ApiException(statusCode: 401, message: 'Not signed in');
+    }
+    final res = await _client.postJson(
+      '/auth/me/phone/verify-otp',
+      token: token,
+      body: {'phone': phone.trim(), 'code': code.trim()},
+    ) as Map<String, dynamic>;
+    try {
+      await Supabase.instance.client.auth.updateUser(
+        UserAttributes(data: {'phone': phone.trim()}),
+      );
+    } catch (_) {}
+    return AccountUser.fromJson(res);
+  }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final token = await getToken();
+    if (token == null) {
+      throw const ApiException(statusCode: 401, message: 'Not signed in');
+    }
+    await _client.postJson(
+      '/auth/me/password',
+      token: token,
+      body: {
+        'current_password': currentPassword,
+        'new_password': newPassword,
+      },
+    );
+  }
+
+  Future<List<UserSessionItem>> listSessions() async {
+    final token = await getToken();
+    if (token == null) {
+      throw const ApiException(statusCode: 401, message: 'Not signed in');
+    }
+    final res = await _client.getJson('/auth/me/sessions', token: token);
+    if (res is! List) return const [];
+    return res
+        .map((e) => UserSessionItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<int> revokeOtherSessions() async {
+    final token = await getToken();
+    if (token == null) {
+      throw const ApiException(statusCode: 401, message: 'Not signed in');
+    }
+    final res = await _client.postJson(
+      '/auth/me/sessions/revoke-others',
+      token: token,
+    ) as Map<String, dynamic>;
+    return (res['revoked_count'] as num?)?.toInt() ?? 0;
+  }
+
+  Future<void> deleteAccount() async {
+    final token = await getToken();
+    if (token == null) {
+      throw const ApiException(statusCode: 401, message: 'Not signed in');
+    }
+    await _client.deleteJson('/auth/me', token: token);
+    try {
+      await Supabase.instance.client.auth.signOut();
+    } catch (_) {}
+    await _saveToken(null);
+  }
+
   Future<AccountUser?> getCurrentUser() async {
     final token = await getToken();
     if (token == null || token.isEmpty) return null;
