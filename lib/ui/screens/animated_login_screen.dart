@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/rokkha_theme.dart';
 import '../../data/services/api_client.dart';
 import '../../state/app_state.dart';
+import '../widgets/google_logo_icon.dart';
 
 enum _StartupPhase { splash, onboarding, login, done }
 
@@ -947,8 +948,7 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                             onPressed: widget.submitting
                                 ? null
                                 : widget.onGoogleSignIn,
-                            icon: const Icon(Icons.g_mobiledata_rounded,
-                                size: 26),
+                            icon: const GoogleLogoIcon(size: 20),
                             label: Text(
                               isBn
                                   ? 'Google দিয়ে চালিয়ে যান'

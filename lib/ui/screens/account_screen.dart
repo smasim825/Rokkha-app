@@ -8,6 +8,7 @@ import '../../core/utils/formatters.dart';
 import '../../data/services/api_client.dart';
 import '../../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/google_logo_icon.dart';
 import 'emergency_safety_settings_pages.dart';
 import 'legal_and_permissions_pages.dart';
 
@@ -285,7 +286,7 @@ class _AccountScreenState extends State<AccountScreen> {
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: _submitting ? null : _signInWithGoogle,
-              icon: const Icon(Icons.g_mobiledata_rounded, size: 24),
+              icon: const GoogleLogoIcon(size: 20),
               label: Text(
                 isBn ? 'Google দিয়ে চালিয়ে যান' : 'Continue with Google',
               ),
