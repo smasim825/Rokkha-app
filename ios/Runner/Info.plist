@@ -90,5 +90,7 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Rokkha connects to your local backend server during development and testing.</string>
 </dict>
 </plist>
