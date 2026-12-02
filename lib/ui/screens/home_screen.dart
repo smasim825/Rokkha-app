@@ -658,28 +658,13 @@ class _HotlinePill extends StatelessWidget {
   }
 }
 
-class _HeroCarouselCard extends StatefulWidget {
+class _HeroCarouselCard extends StatelessWidget {
   const _HeroCarouselCard({required this.isBn});
 
   final bool isBn;
 
   @override
-  State<_HeroCarouselCard> createState() => _HeroCarouselCardState();
-}
-
-class _HeroCarouselCardState extends State<_HeroCarouselCard> {
-  final PageController _pageCtrl = PageController();
-  int _page = 0;
-
-  @override
-  void dispose() {
-    _pageCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final isBn = widget.isBn;
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
       child: Container(
@@ -691,101 +676,38 @@ class _HeroCarouselCardState extends State<_HeroCarouselCard> {
           borderRadius: BorderRadius.circular(18),
         ),
         child: Stack(
+          fit: StackFit.expand,
           children: [
-            PageView(
-              controller: _pageCtrl,
-              onPageChanged: (i) => setState(() => _page = i),
-              children: [
-                // Slide 1: Map hero
-                Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Positioned(
-                      left: 14,
-                      right: -14,
-                      top: 0,
-                      bottom: 0,
-                      child: Image.asset(
-                        'assets/images/hero.png',
-                        fit: BoxFit.cover,
-                        alignment: Alignment.centerRight,
-                      ),
-                    ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                          colors: [
-                            Color(0xFFF4EFE4),
-                            Color(0xE6F4EFE4),
-                            Color(0x00F4EFE4),
-                          ],
-                          stops: [0.0, 0.10, 0.36],
-                        ),
-                      ),
-                    ),
-                    _HeroOverlayText(
-                      badge: isBn ? 'বন্যা পূর্বাভাস' : 'AI FLOOD FORECAST',
-                      headline: isBn
-                          ? 'পানি বাড়ার আগেই আগাম প্রস্তুতি — বন্যা থেকে জানমাল সুরক্ষায় \'রক্ষা\'।'
-                          : 'Intelligent flood foresight to protect lives before waters rise.',
-                    ),
-                  ],
-                ),
-                // Slide 2: New wave & safe house artwork
-                Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.asset(
-                      'assets/images/onboarding_wave_banner.jpeg',
-                      fit: BoxFit.cover,
-                      alignment: Alignment.centerRight,
-                    ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                          colors: [
-                            Color(0xECF4EFE4),
-                            Color(0xC8F4EFE4),
-                            Color(0x00F4EFE4),
-                          ],
-                          stops: [0.0, 0.34, 0.65],
-                        ),
-                      ),
-                    ),
-                    _HeroOverlayText(
-                      badge: isBn ? 'সতর্কতা ও প্রস্তুতি' : 'FAMILY SAFETY & SOS',
-                      headline: isBn
-                          ? 'বিপদের মুহূর্তে পরিবার ও নিকটস্থ আশ্রয়কেন্দ্রের সাথে যুক্ত থাকুন।'
-                          : 'Stay connected with family & reach safe shelters faster.',
-                    ),
-                  ],
-                ),
-              ],
-            ),
             Positioned(
               left: 14,
-              bottom: 12,
-              child: Row(
-                children: List.generate(2, (i) {
-                  final active = _page == i;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    margin: const EdgeInsets.only(right: 6),
-                    width: active ? 16 : 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? RokkhaColors.forestDeep
-                          : RokkhaColors.forestDeep.withAlpha(70),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  );
-                }),
+              right: -14,
+              top: 0,
+              bottom: 0,
+              child: Image.asset(
+                'assets/images/hero.png',
+                fit: BoxFit.cover,
+                alignment: Alignment.centerRight,
               ),
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [
+                    Color(0xFFF4EFE4),
+                    Color(0xE6F4EFE4),
+                    Color(0x00F4EFE4),
+                  ],
+                  stops: [0.0, 0.10, 0.36],
+                ),
+              ),
+            ),
+            _HeroOverlayText(
+              badge: isBn ? 'বন্যা পূর্বাভাস' : 'AI FLOOD FORECAST',
+              headline: isBn
+                  ? 'পানি বাড়ার আগেই আগাম প্রস্তুতি — বন্যা থেকে জানমাল সুরক্ষায় \'রক্ষা\'।'
+                  : 'Intelligent flood foresight to protect lives before waters rise.',
             ),
           ],
         ),
@@ -1026,7 +948,7 @@ class _EquipmentChecklistCardState extends State<_EquipmentChecklistCard> {
                           ? 'জরুরি সরঞ্জাম চেকলিস্ট'
                           : 'Essential Equipment Checklist',
                       style: const TextStyle(
-                        fontSize: 15.5,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w800,
                         color: RokkhaColors.forestDeep,
                       ),
@@ -1036,7 +958,7 @@ class _EquipmentChecklistCardState extends State<_EquipmentChecklistCard> {
                           ? 'প্রস্তুত থাকুন। নিরাপদ থাকুন।'
                           : 'Be prepared. Stay safe.',
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 11,
                         color: RokkhaColors.muted,
                       ),
                     ),
@@ -1048,7 +970,7 @@ class _EquipmentChecklistCardState extends State<_EquipmentChecklistCard> {
                 child: Text(
                   isBn ? 'সব দেখুন →' : 'View all →',
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w800,
                     color: RokkhaColors.forestDeep,
                   ),
@@ -1058,7 +980,7 @@ class _EquipmentChecklistCardState extends State<_EquipmentChecklistCard> {
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 98,
+            height: 92,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: items.length,
@@ -1076,7 +998,7 @@ class _EquipmentChecklistCardState extends State<_EquipmentChecklistCard> {
                   }),
                   borderRadius: BorderRadius.circular(14),
                   child: Container(
-                    width: 90,
+                    width: 88,
                     padding: const EdgeInsets.symmetric(
                         horizontal: 6, vertical: 8),
                     decoration: BoxDecoration(
@@ -1092,7 +1014,7 @@ class _EquipmentChecklistCardState extends State<_EquipmentChecklistCard> {
                       children: [
                         Icon(
                           done ? Icons.check_circle : item.icon,
-                          size: 24,
+                          size: 22,
                           color: done
                               ? RokkhaColors.brand
                               : RokkhaColors.forestDeep,
@@ -1101,10 +1023,10 @@ class _EquipmentChecklistCardState extends State<_EquipmentChecklistCard> {
                         Text(
                           item.title,
                           textAlign: TextAlign.center,
-                          maxLines: 2,
+                          maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 10.5,
+                            fontSize: 9.5,
                             fontWeight: FontWeight.w700,
                             color: RokkhaColors.forestDeep,
                             height: 1.15,
