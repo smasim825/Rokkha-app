@@ -35,6 +35,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   bool _isCountdownActive = false;
   int _remainingSeconds = 5;
   Timer? _countdownTimer;
+  String _pendingTriggerSource = 'in_app_button';
+  bool _bridgeBound = false;
 
   @override
   void initState() {
@@ -45,7 +47,32 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _syncShakeListener(context.read<AppState>());
+    final state = context.read<AppState>();
+    _syncShakeListener(state);
+    if (!_bridgeBound) {
+      _bridgeBound = true;
+      state.sosBridge.init(
+        onExternalSos: (source, clientId) {
+          if (!mounted) return;
+          if (clientId != null) {
+            _executeExistingSos(triggerSource: source, clientId: clientId);
+          } else {
+            _startSosCountdown(triggerSource: source);
+          }
+        },
+        onAndroidServiceStopped: () {
+          if (mounted) {
+            context.read<AppState>().setAndroidBgShakeEnabled(false);
+          }
+        },
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final pending = await state.sosBridge.consumePendingIosTrigger();
+        if (pending != null && mounted) {
+          _startSosCountdown(triggerSource: pending);
+        }
+      });
+    }
   }
 
   @override
@@ -69,7 +96,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (shouldListen) {
       _shakeService.startListening(() {
         if (mounted) {
-          _startSosCountdown();
+          _startSosCountdown(triggerSource: 'in_app_shake');
         }
       });
     } else {
@@ -94,7 +121,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  void _startSosCountdown() {
+  void _startSosCountdown({String triggerSource = 'in_app_button'}) {
     final state = context.read<AppState>();
     if (_isCountdownActive || state.isSosBusy || state.myActiveSos != null) {
       return;
@@ -102,6 +129,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
     _countdownTimer?.cancel();
     setState(() {
+      _pendingTriggerSource = triggerSource;
       _isCountdownActive = true;
       _remainingSeconds = state.sosCountdownSeconds;
     });
@@ -136,19 +164,26 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   Future<void> _finishCountdownAndActivateSos() async {
     if (!mounted) return;
+    final src = _pendingTriggerSource;
     setState(() {
       _isCountdownActive = false;
       _remainingSeconds = 5;
     });
     unawaited(_stopVibration());
-    await _executeExistingSos();
+    await _executeExistingSos(triggerSource: src);
   }
 
-  Future<void> _executeExistingSos() async {
+  Future<void> _executeExistingSos({
+    String triggerSource = 'in_app_button',
+    String? clientId,
+  }) async {
     final state = context.read<AppState>();
     final isBn = state.isBn;
     try {
-      await state.activateSos();
+      await state.activateSos(
+        clientId: clientId,
+        triggerSource: triggerSource,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -163,7 +198,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('SOS request failed: $e'),
+            content: Text(e.toString()),
             backgroundColor: RokkhaColors.dangerAccent,
           ),
         );

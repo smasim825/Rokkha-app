@@ -32,6 +32,8 @@ class FakeSosAppState extends AppState {
 
   @override
   Future<Map<String, dynamic>> activateSos({
+    String? clientId,
+    String triggerSource = 'in_app_button',
     String? note,
     List<String> needs = const ['evacuation'],
     int people = 1,
@@ -195,7 +197,7 @@ void main() {
       await tester.pump();
 
       expect(state.isShakeEnabled, isTrue);
-      await tester.tap(find.text('Enable Shake-to-SOS'));
+      await tester.tap(find.text('Enable In-App Shake-to-SOS'));
       await tester.pump();
       expect(state.isShakeEnabled, isFalse);
     });

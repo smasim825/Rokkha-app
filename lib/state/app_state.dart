@@ -1,17 +1,22 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/config/api_config.dart';
 import '../core/i18n/app_strings.dart';
 import '../core/utils/formatters.dart';
 import '../data/models/alert.dart';
 import '../data/models/auth.dart';
 import '../data/models/family_chat.dart';
 import '../data/models/prediction.dart';
+import '../data/services/api_client.dart';
 import '../data/services/auth_service.dart';
 import '../data/services/family_chat_service.dart';
 import '../data/services/geo_data_service.dart';
 import '../data/services/location_service.dart';
 import '../data/services/rokkha_api_service.dart';
+import '../data/services/sos_platform_bridge.dart';
 import '../data/services/stream_chat_service.dart';
 
 class AppState extends ChangeNotifier {
@@ -37,9 +42,12 @@ class AppState extends ChangeNotifier {
   final LocationService location;
   final FamilyChatService familyChat;
   final StreamChatService streamChat;
+  final SosPlatformBridge sosBridge = SosPlatformBridge();
 
   static const _langPrefKey = 'rokkha_lang_bn';
   static const _shakePrefKey = 'rokkha_shake_sos_enabled';
+  static const _bgShakePrefKey = 'rokkha_android_bg_shake_enabled';
+  static const _pendingSosKey = 'rokkha_pending_sos_v1';
   static const _shakeSensKey = 'rokkha_shake_sensitivity';
   static const _countdownKey = 'rokkha_sos_countdown_sec';
   static const _locSharingKey = 'rokkha_location_sharing_enabled';
@@ -54,6 +62,12 @@ class AppState extends ChangeNotifier {
 
   bool _isShakeEnabled = true;
   bool get isShakeEnabled => _isShakeEnabled;
+
+  bool _isBgShakeEnabled = false;
+  bool get isBgShakeEnabled => _isBgShakeEnabled;
+
+  bool _hasPendingOfflineSos = false;
+  bool get hasPendingOfflineSos => _hasPendingOfflineSos;
 
   String _shakeSensitivity = 'medium'; // 'low' | 'medium' | 'high'
   String get shakeSensitivity => _shakeSensitivity;
@@ -161,6 +175,8 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _isBn = prefs.getBool(_langPrefKey) ?? false;
     _isShakeEnabled = prefs.getBool(_shakePrefKey) ?? true;
+    _isBgShakeEnabled = prefs.getBool(_bgShakePrefKey) ?? false;
+    _hasPendingOfflineSos = prefs.getString(_pendingSosKey) != null;
     _shakeSensitivity = prefs.getString(_shakeSensKey) ?? 'medium';
     _sosCountdownSeconds = prefs.getInt(_countdownKey) ?? 5;
     _locationSharingEnabled = prefs.getBool(_locSharingKey) ?? true;
@@ -191,9 +207,42 @@ class AppState extends ChangeNotifier {
       await refreshLocationReport();
     }
     if (_currentUser != null) {
+      await syncPlatformAuth();
       await refreshFamilyAndChat();
+      await retryPendingOfflineSos();
     }
     notifyListeners();
+  }
+
+  Future<void> syncPlatformAuth() async {
+    final token = await auth.getToken();
+    await sosBridge.syncAuthContext(authToken: token);
+    if (_isBgShakeEnabled) {
+      await sosBridge.updateAndroidConfig(
+        threshold: shakeThreshold,
+        countdownSeconds: _sosCountdownSeconds,
+        apiBaseUrl: ApiConfig.baseUrl,
+        authToken: token,
+      );
+    }
+  }
+
+  Future<void> setAndroidBgShakeEnabled(bool enabled) async {
+    _isBgShakeEnabled = enabled;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_bgShakePrefKey, enabled);
+    if (enabled) {
+      final token = await auth.getToken();
+      await sosBridge.startAndroidBackgroundService(
+        threshold: shakeThreshold,
+        countdownSeconds: _sosCountdownSeconds,
+        apiBaseUrl: ApiConfig.baseUrl,
+        authToken: token,
+      );
+    } else {
+      await sosBridge.stopAndroidBackgroundService();
+    }
   }
 
   Future<void> _loadAnnouncements() async {
@@ -506,6 +555,8 @@ class AppState extends ChangeNotifier {
   }
 
   Future<Map<String, dynamic>> activateSos({
+    String? clientId,
+    String triggerSource = 'in_app_button',
     String? note,
     List<String> needs = const ['evacuation'],
     int people = 1,
@@ -521,49 +572,137 @@ class AppState extends ChangeNotifier {
   }) async {
     _isSosBusy = true;
     notifyListeners();
+    final resolvedClientId = (clientId != null && clientId.length >= 32)
+        ? clientId
+        : familyChat.generateSosClientId();
+    final savedAt = DateTime.now().toUtc();
+    double? lat = overrideLat;
+    double? lng = overrideLng;
+    double? accuracy = overrideAccuracy;
+    String? fallbackPcode = districtPcode;
+    String? fallbackArea = areaNote;
+
     try {
-      double? lat = overrideLat;
-      double? lng = overrideLng;
-      double? accuracy = overrideAccuracy;
-      if (lat == null || lng == null) {
+      if ((lat == null || lng == null) && _locationSharingEnabled) {
         try {
           final pos = await location.getCurrentLocation();
           lat = pos.lat;
           lng = pos.lng;
           accuracy = pos.accuracyMeters;
         } catch (_) {
-          // Fallback to saved user coordinates if available; never invent coordinates.
-          lat = _currentUser?.lat;
-          lng = _currentUser?.lng;
+          // Never report saved home coordinates as live GPS; fall back to district/place.
+          fallbackPcode ??= _currentUser?.districtPcode;
+          fallbackArea ??= _currentUser?.locationLabel;
         }
       }
 
-      String? fallbackPcode = districtPcode;
       if ((lat == null || lng == null) &&
           (fallbackPcode == null || fallbackPcode.isEmpty)) {
-        fallbackPcode = _districts.isNotEmpty ? _districts.first.pcode : 'BD3026';
+        fallbackPcode =
+            _districts.isNotEmpty ? _districts.first.pcode : 'BD3026';
       }
 
       final created = await familyChat.activateSos(
+        clientId: resolvedClientId,
+        triggerSource: triggerSource,
+        savedAt: savedAt,
         lat: lat,
         lng: lng,
         accuracyM: accuracy,
         districtPcode: fallbackPcode,
-        areaNote: areaNote,
+        areaNote: fallbackArea,
         needs: needs,
         people: people,
         seriousInjury: seriousInjury,
         vulnerable: vulnerable,
         contactName: contactName ?? _currentUser?.name,
-        contactPhone: contactPhone,
+        contactPhone: contactPhone ?? _currentUser?.phone,
         note: note,
       );
+      await _clearPendingOfflineSos();
       await refreshActiveSos();
       return created;
+    } on ApiException catch (e) {
+      if (e.isNetworkError) {
+        await _savePendingOfflineSos({
+          'client_id': resolvedClientId,
+          'trigger_source': triggerSource,
+          'saved_at': savedAt.toIso8601String(),
+          'lat': lat,
+          'lng': lng,
+          'accuracy_m': accuracy,
+          'district_pcode': fallbackPcode,
+          'area_note': fallbackArea,
+          'needs': needs,
+          'people': people,
+          'serious_injury': seriousInjury,
+          'vulnerable': vulnerable,
+          'contact_name': contactName ?? _currentUser?.name,
+          'contact_phone': contactPhone ?? _currentUser?.phone,
+          'note': note,
+        });
+        throw const ApiException(
+          statusCode: 0,
+          isNetworkError: true,
+          message:
+              'No internet connection. SOS saved locally and will retry automatically when online.',
+        );
+      }
+      rethrow;
     } finally {
       _isSosBusy = false;
       notifyListeners();
     }
+  }
+
+  Future<void> _savePendingOfflineSos(Map<String, dynamic> payload) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_pendingSosKey, jsonEncode(payload));
+    _hasPendingOfflineSos = true;
+    notifyListeners();
+  }
+
+  Future<void> _clearPendingOfflineSos() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_pendingSosKey);
+    _hasPendingOfflineSos = false;
+  }
+
+  Future<void> retryPendingOfflineSos() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_pendingSosKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      await familyChat.activateSos(
+        clientId: map['client_id'] as String?,
+        triggerSource: map['trigger_source'] as String?,
+        savedAt: map['saved_at'] != null
+            ? DateTime.tryParse(map['saved_at'] as String)
+            : null,
+        lat: (map['lat'] as num?)?.toDouble(),
+        lng: (map['lng'] as num?)?.toDouble(),
+        accuracyM: (map['accuracy_m'] as num?)?.toDouble(),
+        districtPcode: map['district_pcode'] as String?,
+        areaNote: map['area_note'] as String?,
+        needs: (map['needs'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const ['evacuation'],
+        people: (map['people'] as num?)?.toInt() ?? 1,
+        seriousInjury: map['serious_injury'] as bool? ?? false,
+        vulnerable: (map['vulnerable'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
+        contactName: map['contact_name'] as String?,
+        contactPhone: map['contact_phone'] as String?,
+        note: map['note'] as String?,
+      );
+      await _clearPendingOfflineSos();
+      await refreshActiveSos();
+      notifyListeners();
+    } catch (_) {}
   }
 
   Future<void> resolveMySos(String requestId) async {

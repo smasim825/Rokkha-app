@@ -155,7 +155,19 @@ class FamilyChatService {
         .toList();
   }
 
+  String generateSosClientId() {
+    final rng = Random.secure();
+    final hex = List.generate(
+      16,
+      (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
+    return 'rokkha-$hex';
+  }
+
   Future<Map<String, dynamic>> activateSos({
+    String? clientId,
+    String? triggerSource,
+    DateTime? savedAt,
     double? lat,
     double? lng,
     double? accuracyM,
@@ -170,17 +182,17 @@ class FamilyChatService {
     String? note,
   }) async {
     final token = await _auth.getToken();
-    final rng = Random.secure();
-    final hex = List.generate(
-      16,
-      (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0'),
-    ).join();
-    final clientId = 'rokkha-$hex';
+    final resolvedClientId = (clientId != null && clientId.length >= 32)
+        ? clientId
+        : generateSosClientId();
     final body = <String, dynamic>{
-      'client_id': clientId,
+      'client_id': resolvedClientId,
       'needs': needs.isEmpty ? ['evacuation'] : needs,
       'people': people.clamp(1, 500),
       'serious_injury': seriousInjury,
+      if (triggerSource != null && triggerSource.isNotEmpty)
+        'trigger_source': triggerSource,
+      if (savedAt != null) 'saved_at': savedAt.toUtc().toIso8601String(),
       if (vulnerable.isNotEmpty) 'vulnerable': vulnerable,
       if (contactName != null && contactName.isNotEmpty)
         'contact_name': contactName,

@@ -1,3 +1,6 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
@@ -19,6 +22,43 @@ class _ShakeSosSettingsPageState extends State<ShakeSosSettingsPage> {
   ShakeSosService? _testService;
   bool _testing = false;
   bool _testTriggered = false;
+  bool _androidServiceRunning = false;
+  bool _androidNotifGranted = true;
+  bool _batteryUnrestricted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshAndroidStatus();
+  }
+
+  Future<void> _refreshAndroidStatus() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    final bridge = context.read<AppState>().sosBridge;
+    final running = await bridge.isAndroidServiceRunning();
+    final notif = await bridge.hasAndroidNotificationPermission();
+    final battery = await bridge.isIgnoringBatteryOptimizations();
+    if (mounted) {
+      setState(() {
+        _androidServiceRunning = running;
+        _androidNotifGranted = notif;
+        _batteryUnrestricted = battery;
+      });
+    }
+  }
+
+  Future<void> _toggleAndroidBg(AppState state, bool enable) async {
+    if (enable) {
+      final hasNotif =
+          await state.sosBridge.hasAndroidNotificationPermission();
+      if (!hasNotif) {
+        await state.sosBridge.requestAndroidNotificationPermission();
+      }
+    }
+    await state.setAndroidBgShakeEnabled(enable);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await _refreshAndroidStatus();
+  }
 
   @override
   void dispose() {
@@ -70,7 +110,7 @@ class _ShakeSosSettingsPageState extends State<ShakeSosSettingsPage> {
             child: SwitchListTile(
               activeThumbColor: RokkhaColors.brand,
               title: Text(
-                isBn ? 'Shake-to-SOS চালু করুন' : 'Enable Shake-to-SOS',
+                isBn ? 'Shake-to-SOS চালু করুন' : 'Enable In-App Shake-to-SOS',
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               subtitle: Text(
@@ -82,6 +122,131 @@ class _ShakeSosSettingsPageState extends State<ShakeSosSettingsPage> {
               onChanged: (v) => state.updateShakeSetting(v),
             ),
           ),
+          if (!kIsWeb && Platform.isAndroid) ...[
+            const SizedBox(height: 12),
+            Card(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    activeThumbColor: RokkhaColors.brand,
+                    title: const Text(
+                      'Background Shake-to-SOS (Android)',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      _androidServiceRunning
+                          ? 'Foreground protection service is RUNNING with persistent notification.'
+                          : 'Runs a persistent notification service so shake detection works while locked or in background (uses moderate battery; stops if force-stopped).',
+                    ),
+                    value: state.isBgShakeEnabled,
+                    onChanged: (v) => _toggleAndroidBg(state, v),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: Icon(
+                      _androidNotifGranted
+                          ? Icons.notifications_active_outlined
+                          : Icons.notifications_off_outlined,
+                      color: _androidNotifGranted
+                          ? RokkhaColors.brand
+                          : RokkhaColors.dangerAccent,
+                    ),
+                    title: const Text('Notification Permission'),
+                    subtitle: Text(_androidNotifGranted
+                        ? 'Granted (required for persistent protection & countdown)'
+                        : 'Denied — tap to grant'),
+                    trailing: _androidNotifGranted
+                        ? null
+                        : TextButton(
+                            onPressed: () async {
+                              await state.sosBridge
+                                  .requestAndroidNotificationPermission();
+                              await _refreshAndroidStatus();
+                            },
+                            child: const Text('Allow'),
+                          ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: Icon(
+                      _batteryUnrestricted
+                          ? Icons.battery_charging_full_rounded
+                          : Icons.battery_alert_outlined,
+                      color: _batteryUnrestricted
+                          ? RokkhaColors.brand
+                          : Colors.orange.shade700,
+                    ),
+                    title: const Text('Battery Optimization'),
+                    subtitle: Text(_batteryUnrestricted
+                        ? 'Unrestricted (recommended for background SOS)'
+                        : 'Restricted — some phones pause background sensors'),
+                    trailing: TextButton(
+                      onPressed: () async {
+                        await state.sosBridge.openBatteryOptimizationSettings();
+                        await _refreshAndroidStatus();
+                      },
+                      child: const Text('Settings'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (!kIsWeb && Platform.isIOS) ...[
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Text(
+                      'Out-of-App SOS on iPhone (iOS)',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        color: RokkhaColors.forestDeep,
+                      ),
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'Apple iOS does not allow continuous background shake monitoring while locked or suspended. Use these instant Apple-supported triggers instead:',
+                      style: TextStyle(fontSize: 12.5, color: RokkhaColors.muted),
+                    ),
+                    SizedBox(height: 10),
+                    Text(
+                      '• Home Screen SOS Widget: Long-press Home Screen → tap + → search "Rokkha" → add Small or Medium SOS widget.',
+                      style: TextStyle(fontSize: 12.5, height: 1.4),
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      '• Lock Screen SOS Widget: Long-press Lock Screen → Customize → Lock Screen → add Rokkha SOS widget.',
+                      style: TextStyle(fontSize: 12.5, height: 1.4),
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      '• Siri SOS: Say "Hey Siri, Trigger Rokkha SOS" or "I need emergency help in Rokkha".',
+                      style: TextStyle(fontSize: 12.5, height: 1.4),
+                    ),
+                    SizedBox(height: 10),
+                    Text(
+                      'Back Tap SOS Setup (iOS Settings):',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        color: RokkhaColors.forestDeep,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      '1. Open iPhone Settings\n2. Go to Accessibility\n3. Select Touch\n4. Select Back Tap\n5. Choose Double Tap or Triple Tap\n6. Select "Trigger Rokkha SOS" under Shortcuts',
+                      style: TextStyle(fontSize: 12.5, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Card(
             child: Padding(
