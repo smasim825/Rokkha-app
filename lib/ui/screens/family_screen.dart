@@ -290,13 +290,19 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   contentPadding: EdgeInsets.zero,
                   leading: CircleAvatar(
                     backgroundColor: RokkhaColors.brandSoft,
-                    child: Text(
-                      m.name.isNotEmpty ? m.name[0].toUpperCase() : 'R',
-                      style: const TextStyle(
-                        color: RokkhaColors.forestDeep,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    backgroundImage:
+                        (m.avatarUrl != null && m.avatarUrl!.isNotEmpty)
+                            ? NetworkImage(m.avatarUrl!)
+                            : null,
+                    child: (m.avatarUrl == null || m.avatarUrl!.isEmpty)
+                        ? Text(
+                            m.name.isNotEmpty ? m.name[0].toUpperCase() : 'R',
+                            style: const TextStyle(
+                              color: RokkhaColors.forestDeep,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          )
+                        : null,
                   ),
                   title: Text(m.name),
                   subtitle: Text(m.role.toUpperCase(),

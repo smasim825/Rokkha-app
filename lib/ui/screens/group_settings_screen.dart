@@ -276,13 +276,19 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
     final activeGroup = _group;
     final members = activeGroup != null
         ? activeGroup.members
-            .map((m) => (id: m.userId, name: m.name, role: m.role))
+            .map((m) => (
+                  id: m.userId,
+                  name: m.name,
+                  role: m.role,
+                  avatarUrl: m.avatarUrl,
+                ))
             .toList()
         : (widget.channel.state?.members ?? const <Member>[])
             .map((m) => (
                   id: m.userId ?? '',
                   name: m.user?.name ?? m.userId ?? 'Member',
                   role: m.channelRole ?? 'member',
+                  avatarUrl: m.user?.image,
                 ))
             .toList();
     final isAdmin = activeGroup?.isAdmin ?? false;
@@ -418,15 +424,22 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                   ListTile(
                     leading: CircleAvatar(
                       backgroundColor: RokkhaColors.brandSoft,
-                      child: Text(
-                        members[i].name.isNotEmpty
-                            ? members[i].name[0].toUpperCase()
-                            : 'U',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: RokkhaColors.forestDeep,
-                        ),
-                      ),
+                      backgroundImage: (members[i].avatarUrl != null &&
+                              members[i].avatarUrl!.isNotEmpty)
+                          ? NetworkImage(members[i].avatarUrl!)
+                          : null,
+                      child: (members[i].avatarUrl == null ||
+                              members[i].avatarUrl!.isEmpty)
+                          ? Text(
+                              members[i].name.isNotEmpty
+                                  ? members[i].name[0].toUpperCase()
+                                  : 'U',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: RokkhaColors.forestDeep,
+                              ),
+                            )
+                          : null,
                     ),
                     title: Row(
                       children: [

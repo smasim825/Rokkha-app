@@ -128,6 +128,23 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
     return user.name.isNotEmpty ? user.name : user.id;
   }
 
+  String? _senderAvatarUrl(User? user) {
+    if (user == null) return null;
+    final img = user.image;
+    if (img != null && img.trim().isNotEmpty) return img.trim();
+    final members = widget.group?.members;
+    if (members != null) {
+      for (final m in members) {
+        if (m.userId == user.id &&
+            m.avatarUrl != null &&
+            m.avatarUrl!.trim().isNotEmpty) {
+          return m.avatarUrl!.trim();
+        }
+      }
+    }
+    return null;
+  }
+
   Future<void> _shareLocation() async {
     final ch = _channel;
     if (ch == null) return;
@@ -844,6 +861,7 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
                     message: msg,
                     isMine: isMine,
                     senderName: _displayName(msg.user),
+                    senderAvatarUrl: _senderAvatarUrl(msg.user),
                     quotedSenderName: msg.quotedMessage != null
                         ? (msg.quotedMessage!.user?.id == myId
                             ? 'You'
@@ -1173,6 +1191,7 @@ class _WhatsAppMessageBubble extends StatelessWidget {
     required this.message,
     required this.isMine,
     required this.senderName,
+    this.senderAvatarUrl,
     required this.quotedSenderName,
     required this.onReply,
     required this.onLongPress,
@@ -1182,6 +1201,7 @@ class _WhatsAppMessageBubble extends StatelessWidget {
   final Message message;
   final bool isMine;
   final String senderName;
+  final String? senderAvatarUrl;
   final String? quotedSenderName;
   final VoidCallback onReply;
   final VoidCallback onLongPress;
@@ -1272,15 +1292,44 @@ class _WhatsAppMessageBubble extends StatelessWidget {
       ),
       child: Align(
         alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
-        child: GestureDetector(
-          onLongPress: onLongPress,
-          child: Container(
-            margin: EdgeInsets.only(
-              top: 3,
-              bottom: reactions.isNotEmpty ? 14 : 3,
-              left: isMine ? 54 : 4,
-              right: isMine ? 4 : 54,
-            ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!isMine)
+              Padding(
+                padding: const EdgeInsets.only(top: 3, right: 6),
+                child: CircleAvatar(
+                  radius: 14,
+                  backgroundColor: RokkhaColors.brandSoft,
+                  backgroundImage: (senderAvatarUrl != null &&
+                          senderAvatarUrl!.isNotEmpty)
+                      ? NetworkImage(senderAvatarUrl!)
+                      : null,
+                  child: (senderAvatarUrl == null || senderAvatarUrl!.isEmpty)
+                      ? Text(
+                          senderName.isNotEmpty
+                              ? senderName[0].toUpperCase()
+                              : 'M',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: RokkhaColors.forestDeep,
+                          ),
+                        )
+                      : null,
+                ),
+              ),
+            Flexible(
+              child: GestureDetector(
+                onLongPress: onLongPress,
+                child: Container(
+                  margin: EdgeInsets.only(
+                    top: 3,
+                    bottom: reactions.isNotEmpty ? 14 : 3,
+                    left: isMine ? 54 : 0,
+                    right: isMine ? 4 : 54,
+                  ),
             child: Stack(
               clipBehavior: Clip.none,
               children: [
@@ -1596,6 +1645,9 @@ class _WhatsAppMessageBubble extends StatelessWidget {
               ],
             ),
           ),
+        ),
+            ),
+          ],
         ),
       ),
     );
