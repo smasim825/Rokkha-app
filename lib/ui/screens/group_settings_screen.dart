@@ -27,11 +27,13 @@ class GroupSettingsScreen extends StatefulWidget {
 class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
   bool _uploadingPhoto = false;
   late String _title;
+  FamilyGroup? _group;
 
   @override
   void initState() {
     super.initState();
     _title = widget.channel.name ?? widget.initialTitle;
+    _group = widget.group;
   }
 
   Map<String, String> get _nicknames {
@@ -185,6 +187,41 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
     }
   }
 
+  Future<void> _toggleAdminRole(String memberId, String currentRole) async {
+    final group = _group;
+    if (group == null) return;
+    final nextRole = currentRole == 'admin' ? 'member' : 'admin';
+    try {
+      final state = context.read<AppState>();
+      final updated = await state.familyChat.setMemberRole(
+        group.id,
+        memberId,
+        nextRole,
+      );
+      await state.refreshFamilyAndChat();
+      if (mounted) {
+        setState(() => _group = updated);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              nextRole == 'admin'
+                  ? 'Member promoted to Admin'
+                  : 'Admin role removed',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          backgroundColor: RokkhaColors.dangerAccent,
+        ),
+      );
+    }
+  }
+
   void _openPhotoViewer(String url) {
     showDialog<void>(
       context: context,
@@ -236,8 +273,9 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
         widget.channel.state?.pinnedMessages ?? const <Message>[];
 
     // Prefer FamilyGroup member list (includes roles), fallback to Stream members.
-    final members = widget.group != null
-        ? widget.group!.members
+    final activeGroup = _group;
+    final members = activeGroup != null
+        ? activeGroup.members
             .map((m) => (id: m.userId, name: m.name, role: m.role))
             .toList()
         : (widget.channel.state?.members ?? const <Member>[])
@@ -247,6 +285,8 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                   role: m.channelRole ?? 'member',
                 ))
             .toList();
+    final isAdmin = activeGroup?.isAdmin ?? false;
+    final myId = context.read<AppState>().currentUser?.id;
 
     return Scaffold(
       backgroundColor: RokkhaColors.page,
@@ -388,14 +428,42 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                         ),
                       ),
                     ),
-                    title: Text(
-                      nicknames[members[i].id]?.isNotEmpty == true
-                          ? '${nicknames[members[i].id]} (${members[i].name})'
-                          : members[i].name,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: RokkhaColors.forestDeep,
-                      ),
+                    title: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            nicknames[members[i].id]?.isNotEmpty == true
+                                ? '${nicknames[members[i].id]} (${members[i].name})'
+                                : members[i].name,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: RokkhaColors.forestDeep,
+                            ),
+                          ),
+                        ),
+                        if (members[i].role == 'admin')
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: RokkhaColors.brandSoft,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: RokkhaColors.brand.withAlpha(80),
+                              ),
+                            ),
+                            child: const Text(
+                              'Admin',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: RokkhaColors.brandStrong,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                     subtitle: Text(
                       nicknames[members[i].id]?.isNotEmpty == true
@@ -406,11 +474,45 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                         color: RokkhaColors.muted,
                       ),
                     ),
-                    trailing: const Icon(
-                      Icons.edit_outlined,
-                      size: 18,
-                      color: RokkhaColors.muted,
-                    ),
+                    trailing: (isAdmin &&
+                            activeGroup != null &&
+                            members[i].id != myId)
+                        ? PopupMenuButton<String>(
+                            icon: const Icon(
+                              Icons.more_vert,
+                              size: 20,
+                              color: RokkhaColors.muted,
+                            ),
+                            onSelected: (val) {
+                              if (val == 'nickname') {
+                                _editNickname(members[i].id, members[i].name);
+                              } else if (val == 'role') {
+                                _toggleAdminRole(
+                                  members[i].id,
+                                  members[i].role,
+                                );
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              const PopupMenuItem(
+                                value: 'nickname',
+                                child: Text('Edit Nickname'),
+                              ),
+                              PopupMenuItem(
+                                value: 'role',
+                                child: Text(
+                                  members[i].role == 'admin'
+                                      ? 'Remove Admin'
+                                      : 'Make Admin',
+                                ),
+                              ),
+                            ],
+                          )
+                        : const Icon(
+                            Icons.edit_outlined,
+                            size: 18,
+                            color: RokkhaColors.muted,
+                          ),
                     onTap: () => _editNickname(members[i].id, members[i].name),
                   ),
                 ],

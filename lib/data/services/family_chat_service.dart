@@ -102,6 +102,20 @@ class FamilyChatService {
     return FamilyInvitation.fromJson(res as Map<String, dynamic>);
   }
 
+  Future<FamilyGroup> setMemberRole(
+    String groupId,
+    String memberUserId,
+    String role,
+  ) async {
+    final token = await _requireToken();
+    final res = await _client.patchJson(
+      '/family/groups/$groupId/members/$memberUserId/role',
+      token: token,
+      body: {'role': role},
+    );
+    return FamilyGroup.fromJson(res as Map<String, dynamic>);
+  }
+
   Future<FamilyGroup> removeMember(String groupId, String memberUserId) async {
     final token = await _requireToken();
     final res = await _client.deleteJson(
