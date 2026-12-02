@@ -98,10 +98,31 @@ class HomeScreen extends StatelessWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.asset(
-                          'assets/images/hero.png',
-                          fit: BoxFit.cover,
-                          alignment: Alignment.centerRight,
+                        Positioned(
+                          left: 14,
+                          right: -14,
+                          top: 0,
+                          bottom: 0,
+                          child: Image.asset(
+                            'assets/images/hero.png',
+                            fit: BoxFit.cover,
+                            alignment: Alignment.centerRight,
+                          ),
+                        ),
+                        // Smooth cream blend on the left edge so shifting the map right leaves no seam
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                              colors: [
+                                Color(0xFFF4EFE4),
+                                Color(0xE6F4EFE4),
+                                Color(0x00F4EFE4),
+                              ],
+                              stops: [0.0, 0.10, 0.36],
+                            ),
+                          ),
                         ),
                         // Left-side text overlay over the cream sky area
                         Padding(
