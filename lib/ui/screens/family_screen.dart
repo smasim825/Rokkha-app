@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/rokkha_theme.dart';
@@ -605,6 +606,14 @@ class _FamilyScreenState extends State<FamilyScreen> {
               final memberIds = group.members.map((m) => m.userId).toList();
               final activeSos = state.activeSosForMembers(memberIds);
               final hasSos = activeSos.isNotEmpty;
+              final preview = state.channelPreviews[group.streamChannelId];
+              final timeText = preview?.lastMessageAt != null
+                  ? DateFormat('h:mm a').format(preview!.lastMessageAt!.toLocal())
+                  : null;
+              final subtitleText = hasSos
+                  ? '${activeSos.first.userName} needs help • ${group.members.length} members'
+                  : (preview?.previewText ??
+                      '${group.members.length} members • Code: ${group.inviteCode}');
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -625,16 +634,23 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     backgroundColor: hasSos
                         ? RokkhaColors.dangerAccent
                         : RokkhaColors.brandSoft,
-                    child: Icon(
-                      hasSos ? Icons.sos_rounded : Icons.groups_rounded,
-                      color: hasSos ? Colors.white : RokkhaColors.forest,
-                    ),
+                    backgroundImage: preview?.imageUrl != null
+                        ? NetworkImage(preview!.imageUrl!)
+                        : null,
+                    child: preview?.imageUrl == null
+                        ? Icon(
+                            hasSos ? Icons.sos_rounded : Icons.groups_rounded,
+                            color: hasSos ? Colors.white : RokkhaColors.forest,
+                          )
+                        : null,
                   ),
                   title: Row(
                     children: [
                       Expanded(
                         child: Text(
                           group.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
                             color: RokkhaColors.forestDeep,
@@ -657,18 +673,30 @@ class _FamilyScreenState extends State<FamilyScreen> {
                               fontWeight: FontWeight.w800,
                             ),
                           ),
+                        )
+                      else if (timeText != null)
+                        Text(
+                          timeText,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: RokkhaColors.muted,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                     ],
                   ),
                   subtitle: Text(
-                    hasSos
-                        ? '${activeSos.first.userName} needs help • ${group.members.length} members'
-                        : '${group.members.length} members • Code: ${group.inviteCode}',
+                    subtitleText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 12.5,
                       color: hasSos
                           ? RokkhaColors.dangerAccent
                           : RokkhaColors.muted,
+                      fontWeight: preview?.previewText != null && !hasSos
+                          ? FontWeight.w500
+                          : FontWeight.w400,
                     ),
                   ),
                   trailing: IconButton(
@@ -676,8 +704,8 @@ class _FamilyScreenState extends State<FamilyScreen> {
                         color: RokkhaColors.forestDeep),
                     onPressed: () => _openGroupSettings(state, group),
                   ),
-                  onTap: () {
-                    Navigator.of(context).push(
+                  onTap: () async {
+                    await Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => ChatChannelScreen(
                           channelType: group.streamChannelType,
@@ -688,6 +716,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
                         ),
                       ),
                     );
+                    if (mounted) {
+                      await state.refreshChannelPreviews();
+                    }
                   },
                 ),
               );

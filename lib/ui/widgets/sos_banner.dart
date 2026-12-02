@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/theme/rokkha_theme.dart';
 import '../../data/models/family_chat.dart';
+import '../../state/app_state.dart';
 
 /// Shared confirmation dialog for the "I'M SAFE NOW" action.
 Future<bool> showConfirmSafeDialog(BuildContext context, {bool isBn = false}) async {
@@ -52,22 +53,28 @@ class ActiveSosEmergencyBanner extends StatelessWidget {
     required this.sos,
     required this.isBusy,
     required this.onMarkSafe,
+    this.onOpenLocation,
     this.isBn = false,
   });
 
   final ActiveSosRecord sos;
   final bool isBusy;
   final VoidCallback onMarkSafe;
+  final VoidCallback? onOpenLocation;
   final bool isBn;
 
-  Future<void> _openMap() async {
+  void _openInAppMap(BuildContext context) {
     if (!sos.hasCoordinates) return;
-    final uri = Uri.parse(
-      'https://maps.google.com/?q=${sos.lat},${sos.lng}',
-    );
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (onOpenLocation != null) {
+      onOpenLocation!();
+      return;
     }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    context.read<AppState>().openMapAtLocation(
+          lat: sos.lat!,
+          lng: sos.lng!,
+          label: 'SOS • ${sos.userName}',
+        );
   }
 
   @override
@@ -134,22 +141,27 @@ class ActiveSosEmergencyBanner extends StatelessWidget {
             runSpacing: 8,
             children: [
               if (sos.hasCoordinates)
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white70),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: RokkhaColors.forestDeep,
+                    elevation: 0,
                     padding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 8),
                   ),
-                  onPressed: _openMap,
-                  icon: const Icon(Icons.map_outlined, size: 16),
-                  label: Text(isBn ? 'ম্যাপে দেখুন' : 'Open in Map'),
+                  onPressed: () => _openInAppMap(context),
+                  icon: const Icon(Icons.location_on_rounded, size: 17),
+                  label: Text(
+                    isBn ? 'সর্বশেষ অবস্থান' : 'Last Location',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
                 ),
               if (sos.isMine)
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: RokkhaColors.dangerAccent,
+                    backgroundColor: RokkhaColors.brand,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
                     padding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 8),
                   ),
@@ -158,7 +170,10 @@ class ActiveSosEmergencyBanner extends StatelessWidget {
                       ? const SizedBox(
                           width: 14,
                           height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
                       : const Icon(Icons.verified_user_outlined, size: 16),
                   label: Text(

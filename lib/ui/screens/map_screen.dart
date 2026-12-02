@@ -26,6 +26,8 @@ class _MapScreenState extends State<MapScreen> {
 
   bool _locating = false;
   LatLng? _pinnedPoint;
+  String? _pinnedLabel;
+  int _lastFocusSeq = 0;
 
   List<DivisionGeo> _divisions = const [];
   List<List<LatLng>> _rivers = const [];
@@ -235,6 +237,23 @@ class _MapScreenState extends State<MapScreen> {
     final state = context.watch<AppState>();
     final isBn = state.isBn;
 
+    if (state.mapFocusSeq != _lastFocusSeq &&
+        state.focusedMapLat != null &&
+        state.focusedMapLng != null) {
+      _lastFocusSeq = state.mapFocusSeq;
+      final pt = LatLng(state.focusedMapLat!, state.focusedMapLng!);
+      final lbl = state.focusedMapLabel;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          _pinnedPoint = pt;
+          _pinnedLabel = lbl;
+        });
+        _mapController.move(pt, 13.0);
+        _loadSheltersNear(pt);
+      });
+    }
+
     return Container(
       color: RokkhaColors.page,
       child: Stack(
@@ -393,12 +412,43 @@ class _MapScreenState extends State<MapScreen> {
                   markers: [
                     Marker(
                       point: _pinnedPoint!,
-                      width: 36,
-                      height: 36,
-                      child: const Icon(
-                        Icons.location_pin,
-                        color: RokkhaColors.danger,
-                        size: 36,
+                      width: _pinnedLabel != null ? 220 : 36,
+                      height: _pinnedLabel != null ? 68 : 36,
+                      alignment: Alignment.topCenter,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_pinnedLabel != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: RokkhaColors.dangerAccent,
+                                borderRadius: BorderRadius.circular(8),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Colors.black26,
+                                    blurRadius: 4,
+                                  ),
+                                ],
+                              ),
+                              child: Text(
+                                _pinnedLabel!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          const Icon(
+                            Icons.location_pin,
+                            color: RokkhaColors.danger,
+                            size: 36,
+                          ),
+                        ],
                       ),
                     ),
                   ],

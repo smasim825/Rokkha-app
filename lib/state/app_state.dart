@@ -97,6 +97,9 @@ class AppState extends ChangeNotifier {
   List<ActiveSosRecord> _activeSosList = const [];
   List<ActiveSosRecord> get activeSosList => _activeSosList;
 
+  Map<String, ChannelPreviewInfo> _channelPreviews = const {};
+  Map<String, ChannelPreviewInfo> get channelPreviews => _channelPreviews;
+
   bool _isFamilyLoading = false;
   bool get isFamilyLoading => _isFamilyLoading;
 
@@ -189,6 +192,29 @@ class AppState extends ChangeNotifier {
     _pendingMapDistrictPcode = null;
   }
 
+  double? _focusedMapLat;
+  double? _focusedMapLng;
+  String? _focusedMapLabel;
+  int _mapFocusSeq = 0;
+
+  double? get focusedMapLat => _focusedMapLat;
+  double? get focusedMapLng => _focusedMapLng;
+  String? get focusedMapLabel => _focusedMapLabel;
+  int get mapFocusSeq => _mapFocusSeq;
+
+  void openMapAtLocation({
+    required double lat,
+    required double lng,
+    String? label,
+  }) {
+    _focusedMapLat = lat;
+    _focusedMapLng = lng;
+    _focusedMapLabel = label;
+    _mapFocusSeq++;
+    _navIndex = 1;
+    notifyListeners();
+  }
+
   Future<void> setTargetDate(String isoDate) async {
     if (_targetDate == isoDate) return;
     _targetDate = isoDate;
@@ -269,6 +295,7 @@ class AppState extends ChangeNotifier {
     _familyGroups = const [];
     _invitations = const [];
     _activeSosList = const [];
+    _channelPreviews = const {};
     _familyError = null;
     notifyListeners();
   }
@@ -315,6 +342,8 @@ class AppState extends ChangeNotifier {
       try {
         final chatPayload = await familyChat.getChatToken();
         await streamChat.connectWithPayload(chatPayload);
+        _channelPreviews =
+            await streamChat.fetchChannelPreviews(_familyGroups);
       } catch (e) {
         _familyError = e.toString();
       }
@@ -324,6 +353,12 @@ class AppState extends ChangeNotifier {
       _isFamilyLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<void> refreshChannelPreviews() async {
+    if (!streamChat.isConnected || _familyGroups.isEmpty) return;
+    _channelPreviews = await streamChat.fetchChannelPreviews(_familyGroups);
+    notifyListeners();
   }
 
   Future<void> refreshActiveSos() async {

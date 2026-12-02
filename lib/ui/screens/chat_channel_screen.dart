@@ -6,6 +6,7 @@ import '../../core/theme/rokkha_theme.dart';
 import '../../data/models/family_chat.dart';
 import '../../state/app_state.dart';
 import '../widgets/sos_banner.dart';
+import 'group_settings_screen.dart';
 
 class ChatChannelScreen extends StatefulWidget {
   const ChatChannelScreen({
@@ -173,9 +174,22 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
             onPressed: _channel != null ? _shareLocation : null,
           ),
           IconButton(
-            tooltip: 'Refresh SOS',
-            icon: const Icon(Icons.refresh),
-            onPressed: state.refreshActiveSos,
+            tooltip: state.isBn ? 'গ্রুপ সেটিংস' : 'Group Settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: _channel != null
+                ? () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => GroupSettingsScreen(
+                          channel: _channel!,
+                          group: widget.group,
+                          initialTitle: widget.title,
+                        ),
+                      ),
+                    );
+                    if (mounted) setState(() {});
+                  }
+                : null,
           ),
         ],
       ),
@@ -243,11 +257,78 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
         channel: _channel!,
         child: Column(
           children: [
+            StreamBuilder<List<Message>>(
+              stream: _channel!.state?.pinnedMessagesStream,
+              initialData: _channel!.state?.pinnedMessages ?? const [],
+              builder: (context, snap) {
+                final pinned = snap.data ?? const <Message>[];
+                if (pinned.isEmpty) return const SizedBox.shrink();
+                final latest = pinned.first;
+                final snippet = (latest.text ?? '').trim().isNotEmpty
+                    ? latest.text!.trim()
+                    : '📷 Photo';
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: RokkhaColors.brandSoft,
+                    border: Border(
+                      bottom: BorderSide(color: RokkhaColors.border),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.push_pin_rounded,
+                        size: 16,
+                        color: RokkhaColors.brand,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Pinned • ${latest.user?.name ?? 'Member'}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: RokkhaColors.brandStrong,
+                              ),
+                            ),
+                            Text(
+                              snippet,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: RokkhaColors.forestDeep,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Unpin',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.close, size: 16),
+                        onPressed: () => _channel!.unpinMessage(latest),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
             Expanded(
               child: StreamMessageListView(
                 messageBuilder: (context, message, defaultProps) {
                   final event = message.extraData['rokkha_sos_event'];
                   if (event == 'activated') {
+                    final coords = _extractCoordinates(message);
                     return Container(
                       margin: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 6),
@@ -258,13 +339,48 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
                             color: RokkhaColors.dangerAccent, width: 1.5),
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: Text(
-                        message.text ?? '',
-                        style: const TextStyle(
-                          color: RokkhaColors.dangerAccent,
-                          fontWeight: FontWeight.w700,
-                          height: 1.4,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            message.text ?? '',
+                            style: const TextStyle(
+                              color: RokkhaColors.dangerAccent,
+                              fontWeight: FontWeight.w700,
+                              height: 1.4,
+                            ),
+                          ),
+                          if (coords != null) ...[
+                            const SizedBox(height: 10),
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: RokkhaColors.forestDeep,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 8),
+                              ),
+                              onPressed: () {
+                                Navigator.of(context)
+                                    .popUntil((route) => route.isFirst);
+                                context.read<AppState>().openMapAtLocation(
+                                      lat: coords.$1,
+                                      lng: coords.$2,
+                                      label: 'SOS Last Location',
+                                    );
+                              },
+                              icon: const Icon(Icons.location_on_rounded,
+                                  size: 16),
+                              label: Text(
+                                context.read<AppState>().isBn
+                                    ? 'সর্বশেষ অবস্থান'
+                                    : 'Last Location',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     );
                   }
@@ -296,5 +412,24 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
         ),
       ),
     );
+  }
+
+  (double, double)? _extractCoordinates(Message message) {
+    final extra = message.extraData;
+    final latRaw = extra['lat'];
+    final lngRaw = extra['lng'];
+    if (latRaw is num && lngRaw is num) {
+      return (latRaw.toDouble(), lngRaw.toDouble());
+    }
+    final text = message.text ?? '';
+    final match = RegExp(r'\((-?\d+\.\d+),\s*(-?\d+\.\d+)\)').firstMatch(text);
+    if (match != null) {
+      final lat = double.tryParse(match.group(1) ?? '');
+      final lng = double.tryParse(match.group(2) ?? '');
+      if (lat != null && lng != null) {
+        return (lat, lng);
+      }
+    }
+    return null;
   }
 }
