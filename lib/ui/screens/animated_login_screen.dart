@@ -720,17 +720,29 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
   @override
   Widget build(BuildContext context) {
     final isBn = widget.isBn;
-    final topPad = MediaQuery.of(context).padding.top;
+    final mq = MediaQuery.of(context);
+    final topPad = mq.padding.top;
+    final keyboardInset = mq.viewInsets.bottom;
     final headerHeight = topPad + 205;
 
-    return Material(
-      color: RokkhaColors.page,
-      child: Stack(
-        children: [
-          // Main scrollable login form
-          Positioned.fill(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(24, headerHeight + 8, 24, 32),
+    return GestureDetector(
+      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+      behavior: HitTestBehavior.translucent,
+      child: Material(
+        color: RokkhaColors.page,
+        child: Stack(
+          children: [
+            // Main scrollable login form
+            Positioned.fill(
+              child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  headerHeight + 8,
+                  24,
+                  keyboardInset + 56,
+                ),
               child: FadeTransition(
                 opacity: _formFade,
                 child: SlideTransition(
@@ -1064,7 +1076,49 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
               ),
             ),
           ),
+          if (keyboardInset > 0)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: keyboardInset,
+              child: Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(
+                    top: BorderSide(color: RokkhaColors.border),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () =>
+                          FocusManager.instance.primaryFocus?.unfocus(),
+                      style: TextButton.styleFrom(
+                        foregroundColor: RokkhaColors.forestDeep,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                      ),
+                      icon: const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 24,
+                      ),
+                      label: Text(
+                        isBn ? 'বন্ধ করুন' : 'Hide',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
+      ),
       ),
     );
   }
