@@ -128,7 +128,7 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Map'), findsOneWidget);
     expect(find.text('SOS'), findsOneWidget);
-    expect(find.text('Family'), findsOneWidget);
+    expect(find.text('Chat'), findsOneWidget);
     expect(find.text('Shelters'), findsOneWidget);
   });
 }

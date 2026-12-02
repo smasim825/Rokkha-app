@@ -471,9 +471,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 alertCount > 0 ? Formatters.numStr(alertCount, isBn) : null,
           ),
           RokkhaNavItem(
-            icon: Icons.groups_outlined,
-            activeIcon: Icons.groups,
-            label: isBn ? 'পরিবার' : 'Family',
+            icon: Icons.chat_bubble_outline_rounded,
+            activeIcon: Icons.chat_bubble_rounded,
+            label: isBn ? 'চ্যাট' : 'Chat',
           ),
           RokkhaNavItem(
             icon: Icons.night_shelter_outlined,

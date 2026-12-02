@@ -992,6 +992,36 @@ class _WhatsAppMessageBubble extends StatelessWidget {
   final VoidCallback onLongPress;
   final ValueChanged<String> onTapImage;
 
+  static ({double lat, double lng, String? label})? _extractSharedLocation(
+    Message message,
+  ) {
+    final extra = message.extraData['rokkha_location'];
+    if (extra is Map) {
+      final latRaw = extra['lat'];
+      final lngRaw = extra['lng'];
+      if (latRaw is num && lngRaw is num) {
+        return (
+          lat: latRaw.toDouble(),
+          lng: lngRaw.toDouble(),
+          label: extra['label'] as String?,
+        );
+      }
+    }
+    final text = message.text ?? '';
+    if (text.startsWith('📍 Shared Location')) {
+      final match =
+          RegExp(r'\((-?\d+\.\d+),\s*(-?\d+\.\d+)\)').firstMatch(text);
+      if (match != null) {
+        final lat = double.tryParse(match.group(1) ?? '');
+        final lng = double.tryParse(match.group(2) ?? '');
+        if (lat != null && lng != null) {
+          return (lat: lat, lng: lng, label: null);
+        }
+      }
+    }
+    return null;
+  }
+
   static String _emojiFor(String type) {
     return switch (type) {
       'love' => '❤️',
@@ -1028,6 +1058,8 @@ class _WhatsAppMessageBubble extends StatelessWidget {
         }
       }
     }
+
+    final sharedLocation = _extractSharedLocation(message);
 
     return Dismissible(
       key: ValueKey('swipe_${message.id}'),
@@ -1166,13 +1198,116 @@ class _WhatsAppMessageBubble extends StatelessWidget {
                           ),
                         ),
 
+                      // Shared Location Card (with View Location button)
+                      if (sharedLocation != null)
+                        Container(
+                          width: 220,
+                          margin: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: isMine
+                                ? Colors.black.withAlpha(45)
+                                : RokkhaColors.page,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isMine
+                                  ? Colors.white24
+                                  : RokkhaColors.border,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 16,
+                                    backgroundColor: RokkhaColors.brandSoft,
+                                    child: const Icon(
+                                      Icons.location_on_rounded,
+                                      size: 18,
+                                      color: RokkhaColors.dangerAccent,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          context.read<AppState>().isBn
+                                              ? 'শেয়ার করা অবস্থান'
+                                              : 'Shared Location',
+                                          style: TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: textColor,
+                                          ),
+                                        ),
+                                        if (sharedLocation.label != null &&
+                                            sharedLocation.label!.isNotEmpty)
+                                          Text(
+                                            sharedLocation.label!,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              color: timeColor,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: isMine
+                                      ? Colors.white
+                                      : RokkhaColors.forestDeep,
+                                  foregroundColor: isMine
+                                      ? RokkhaColors.forestDeep
+                                      : Colors.white,
+                                  elevation: 0,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 7),
+                                  minimumSize: const Size.fromHeight(34),
+                                ),
+                                onPressed: () {
+                                  Navigator.of(context)
+                                      .popUntil((route) => route.isFirst);
+                                  context.read<AppState>().openMapAtLocation(
+                                        lat: sharedLocation.lat,
+                                        lng: sharedLocation.lng,
+                                        label: sharedLocation.label ??
+                                            '$senderName • Location',
+                                      );
+                                },
+                                icon: const Icon(Icons.map_outlined, size: 15),
+                                label: Text(
+                                  context.read<AppState>().isBn
+                                      ? 'অবস্থান দেখুন'
+                                      : 'View Location',
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
                       // Message Text + Timestamp + Read Ticks
                       Wrap(
                         alignment: WrapAlignment.end,
                         crossAxisAlignment: WrapCrossAlignment.end,
                         spacing: 8,
                         children: [
-                          if ((message.text ?? '').trim().isNotEmpty)
+                          if (sharedLocation == null &&
+                              (message.text ?? '').trim().isNotEmpty)
                             Text(
                               message.text!.trim(),
                               style: TextStyle(
