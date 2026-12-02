@@ -8,6 +8,7 @@ class AccountUser {
     required this.name,
     required this.email,
     required this.role,
+    this.phone,
     this.teamName,
     this.teamOrg,
     this.lng,
@@ -24,6 +25,7 @@ class AccountUser {
   final String name;
   final String email;
   final String role; // "user" | "rescuer" | "admin"
+  final String? phone;
   final String? teamName;
   final String? teamOrg;
   final double? lng;
@@ -45,6 +47,7 @@ class AccountUser {
       name: json['name'] as String? ?? '',
       email: json['email'] as String? ?? '',
       role: json['role'] as String? ?? 'user',
+      phone: json['phone'] as String?,
       teamName: team?['name'] as String?,
       teamOrg: team?['organization'] as String?,
       lng: coords != null && coords.isNotEmpty

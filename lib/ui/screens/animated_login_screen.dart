@@ -37,12 +37,14 @@ class _StartupSplashAndLoginOverlayState
   String _locationStatus = 'not_checked';
 
   bool _isRegister = false;
+  bool _needsPhoneCompletion = false;
   bool _submitting = false;
   bool _obscure = true;
   String? _error;
 
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
 
   @override
@@ -130,11 +132,63 @@ class _StartupSplashAndLoginOverlayState
     _splashController.dispose();
     _nameCtrl.dispose();
     _emailCtrl.dispose();
+    _phoneCtrl.dispose();
     _passCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
+    final isBn = context.read<AppState>().isBn;
+    if (_needsPhoneCompletion) {
+      final phone = _phoneCtrl.text.trim();
+      if (phone.length < 6) {
+        setState(() {
+          _error = isBn
+              ? 'চালিয়ে যেতে একটি সঠিক ফোন নম্বর দিন।'
+              : 'Please enter a valid phone number to continue.';
+        });
+        return;
+      }
+      setState(() {
+        _submitting = true;
+        _error = null;
+      });
+      try {
+        await context.read<AppState>().savePhone(phone);
+        if (mounted) {
+          setState(() {
+            _submitting = false;
+            _needsPhoneCompletion = false;
+            _phase = _StartupPhase.done;
+          });
+        }
+      } on ApiException catch (e) {
+        if (mounted) {
+          setState(() {
+            _error = e.message;
+            _submitting = false;
+          });
+        }
+      } catch (e) {
+        if (mounted) {
+          setState(() {
+            _error = e.toString();
+            _submitting = false;
+          });
+        }
+      }
+      return;
+    }
+
+    if (_isRegister && _phoneCtrl.text.trim().length < 6) {
+      setState(() {
+        _error = isBn
+            ? 'অ্যাকাউন্ট তৈরি করতে ফোন নম্বর দেওয়া বাধ্যতামূলক।'
+            : 'Phone number is required to create an account.';
+      });
+      return;
+    }
+
     setState(() {
       _submitting = true;
       _error = null;
@@ -143,14 +197,53 @@ class _StartupSplashAndLoginOverlayState
     try {
       if (_isRegister) {
         await state.register(
-          _nameCtrl.text,
-          _emailCtrl.text,
-          _passCtrl.text,
+          name: _nameCtrl.text,
+          email: _emailCtrl.text,
+          phone: _phoneCtrl.text,
+          password: _passCtrl.text,
         );
       } else {
         await state.login(_emailCtrl.text, _passCtrl.text);
       }
       if (mounted) {
+        setState(() {
+          _submitting = false;
+          _phase = _StartupPhase.done;
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _submitting = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+          _submitting = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    final state = context.read<AppState>();
+    try {
+      await state.signInWithGoogle();
+      if (!mounted) return;
+      final phone = state.currentUser?.phone ?? '';
+      if (phone.trim().isEmpty) {
+        setState(() {
+          _submitting = false;
+          _needsPhoneCompletion = true;
+        });
+      } else {
         setState(() {
           _submitting = false;
           _phase = _StartupPhase.done;
@@ -179,7 +272,9 @@ class _StartupSplashAndLoginOverlayState
     final isBn = state.isBn;
 
     if (_phase == _StartupPhase.done ||
-        (_phase == _StartupPhase.login && state.currentUser != null)) {
+        (_phase == _StartupPhase.login &&
+            state.currentUser != null &&
+            !_needsPhoneCompletion)) {
       return const SizedBox.shrink();
     }
 
@@ -194,11 +289,13 @@ class _StartupSplashAndLoginOverlayState
     return _AnimatedCurvedLoginView(
       isBn: isBn,
       isRegister: _isRegister,
+      needsPhoneCompletion: _needsPhoneCompletion,
       submitting: _submitting,
       obscure: _obscure,
       error: _error,
       nameCtrl: _nameCtrl,
       emailCtrl: _emailCtrl,
+      phoneCtrl: _phoneCtrl,
       passCtrl: _passCtrl,
       onToggleMode: () => setState(() {
         _isRegister = !_isRegister;
@@ -206,6 +303,7 @@ class _StartupSplashAndLoginOverlayState
       }),
       onToggleObscure: () => setState(() => _obscure = !_obscure),
       onSubmit: _submit,
+      onGoogleSignIn: _signInWithGoogle,
       onSkip: () => setState(() => _phase = _StartupPhase.done),
     );
   }
@@ -538,29 +636,35 @@ class _AnimatedCurvedLoginView extends StatefulWidget {
   const _AnimatedCurvedLoginView({
     required this.isBn,
     required this.isRegister,
+    required this.needsPhoneCompletion,
     required this.submitting,
     required this.obscure,
     required this.error,
     required this.nameCtrl,
     required this.emailCtrl,
+    required this.phoneCtrl,
     required this.passCtrl,
     required this.onToggleMode,
     required this.onToggleObscure,
     required this.onSubmit,
+    required this.onGoogleSignIn,
     required this.onSkip,
   });
 
   final bool isBn;
   final bool isRegister;
+  final bool needsPhoneCompletion;
   final bool submitting;
   final bool obscure;
   final String? error;
   final TextEditingController nameCtrl;
   final TextEditingController emailCtrl;
+  final TextEditingController phoneCtrl;
   final TextEditingController passCtrl;
   final VoidCallback onToggleMode;
   final VoidCallback onToggleObscure;
   final VoidCallback onSubmit;
+  final VoidCallback onGoogleSignIn;
   final VoidCallback onSkip;
 
   @override
@@ -665,48 +769,104 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                         ),
                         const SizedBox(height: 14),
                       ],
-                      if (widget.isRegister) ...[
-                        _FieldLabel(isBn ? 'পূর্ণ নাম' : 'Full Name'),
+                      if (widget.needsPhoneCompletion) ...[
+                        Text(
+                          isBn
+                              ? 'অ্যাকাউন্ট সম্পন্ন করতে ফোন নম্বর দিন'
+                              : 'One last step: Add your phone number',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: RokkhaColors.forestDeep,
+                          ),
+                        ),
                         const SizedBox(height: 6),
-                        TextField(
-                          controller: widget.nameCtrl,
-                          decoration: InputDecoration(
-                            hintText: isBn
-                                ? 'আপনার নাম লিখুন'
-                                : 'Enter your full name',
+                        Text(
+                          isBn
+                              ? 'জরুরি SOS ও পরিবারের সদস্যদের সাথে যোগাযোগের জন্য ফোন নম্বর প্রয়োজন।'
+                              : 'A phone number is required for emergency SOS & family coordination.',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: RokkhaColors.muted,
                           ),
                         ),
                         const SizedBox(height: 14),
-                      ],
-                      _FieldLabel(isBn ? 'ইমেইল' : 'Email'),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: widget.emailCtrl,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: InputDecoration(
-                          hintText:
-                              isBn ? 'আপনার ইমেইল লিখুন' : 'Enter your email',
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      _FieldLabel(isBn ? 'পাসওয়ার্ড' : 'Password'),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: widget.passCtrl,
-                        obscureText: widget.obscure,
-                        decoration: InputDecoration(
-                          hintText: '••••••••',
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              widget.obscure
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
-                            ),
-                            onPressed: widget.onToggleObscure,
+                        _FieldLabel(isBn ? 'ফোন নম্বর *' : 'Phone Number *'),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: widget.phoneCtrl,
+                          keyboardType: TextInputType.phone,
+                          decoration: InputDecoration(
+                            hintText: '+8801XXXXXXXXX',
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 24),
+                      ] else ...[
+                        if (widget.isRegister) ...[
+                          _FieldLabel(isBn ? 'পূর্ণ নাম' : 'Full Name'),
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: widget.nameCtrl,
+                            decoration: InputDecoration(
+                              hintText: isBn
+                                  ? 'আপনার নাম লিখুন'
+                                  : 'Enter your full name',
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          _FieldLabel(isBn ? 'ফোন নম্বর *' : 'Phone Number *'),
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: widget.phoneCtrl,
+                            keyboardType: TextInputType.phone,
+                            decoration: const InputDecoration(
+                              hintText: '+8801XXXXXXXXX',
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
+                        _FieldLabel(
+                          widget.isRegister
+                              ? (isBn ? 'ইমেইল' : 'Email')
+                              : (isBn
+                                  ? 'ইমেইল বা ফোন নম্বর'
+                                  : 'Email or Phone Number'),
+                        ),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: widget.emailCtrl,
+                          keyboardType: widget.isRegister
+                              ? TextInputType.emailAddress
+                              : TextInputType.text,
+                          decoration: InputDecoration(
+                            hintText: widget.isRegister
+                                ? (isBn
+                                    ? 'আপনার ইমেইল লিখুন'
+                                    : 'Enter your email')
+                                : (isBn
+                                    ? 'ইমেইল অথবা +8801... লিখুন'
+                                    : 'Email or +8801...'),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        _FieldLabel(isBn ? 'পাসওয়ার্ড' : 'Password'),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: widget.passCtrl,
+                          obscureText: widget.obscure,
+                          decoration: InputDecoration(
+                            hintText: '••••••••',
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                widget.obscure
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                              ),
+                              onPressed: widget.onToggleObscure,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 22),
                       SizedBox(
                         height: 54,
                         child: ElevatedButton(
@@ -726,11 +886,15 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                                   ),
                                 )
                               : Text(
-                                  widget.isRegister
+                                  widget.needsPhoneCompletion
                                       ? (isBn
-                                          ? 'অ্যাকাউন্ট তৈরি করুন'
-                                          : 'Create Account')
-                                      : (isBn ? 'সাইন ইন' : 'Login'),
+                                          ? 'সংরক্ষণ করে চালিয়ে যান'
+                                          : 'Save & Continue')
+                                      : widget.isRegister
+                                          ? (isBn
+                                              ? 'অ্যাকাউন্ট তৈরি করুন'
+                                              : 'Create Account')
+                                          : (isBn ? 'সাইন ইন' : 'Login'),
                                   style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
@@ -738,6 +902,53 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                                 ),
                         ),
                       ),
+                      if (!widget.needsPhoneCompletion) ...[
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            const Expanded(child: Divider()),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              child: Text(
+                                isBn ? 'অথবা' : 'OR',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: RokkhaColors.muted,
+                                ),
+                              ),
+                            ),
+                            const Expanded(child: Divider()),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          height: 50,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: RokkhaColors.forestDeep,
+                              side: const BorderSide(color: RokkhaColors.border),
+                              shape: const StadiumBorder(),
+                            ),
+                            onPressed: widget.submitting
+                                ? null
+                                : widget.onGoogleSignIn,
+                            icon: const Icon(Icons.g_mobiledata_rounded,
+                                size: 26),
+                            label: Text(
+                              isBn
+                                  ? 'Google দিয়ে চালিয়ে যান'
+                                  : 'Continue with Google',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 22),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,

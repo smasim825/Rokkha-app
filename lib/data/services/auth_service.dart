@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/auth.dart';
 import 'api_client.dart';
@@ -25,44 +29,156 @@ class AuthService {
     }
   }
 
-  Future<AccountUser> login(String email, String password) async {
-    final res = await _client.postJson(
-      '/auth/login',
-      body: {'email': email.trim(), 'password': password},
-    ) as Map<String, dynamic>;
+  Future<AccountUser> _saveSessionResponse(Map<String, dynamic> res) async {
     final token = (res['token'] ?? res['access_token']) as String?;
     if (token == null || token.isEmpty) {
       throw const ApiException(
         statusCode: 500,
-        message: 'Login response did not include an auth token.',
+        message: 'Auth response did not include a session token.',
       );
     }
     await _saveToken(token);
     return AccountUser.fromJson(res['user'] as Map<String, dynamic>);
   }
 
+  Future<AccountUser> exchangeSupabaseSession(
+    String accessToken, {
+    String? phone,
+    String? name,
+  }) async {
+    final res = await _client.postJson(
+      '/auth/supabase',
+      body: {
+        'access_token': accessToken,
+        if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+        if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+      },
+    ) as Map<String, dynamic>;
+    return _saveSessionResponse(res);
+  }
+
+  Future<AccountUser> login(String identifier, String password) async {
+    final cleaned = identifier.trim();
+    try {
+      final res = await _client.postJson(
+        '/auth/login',
+        body: {'email': cleaned, 'password': password},
+      ) as Map<String, dynamic>;
+      return await _saveSessionResponse(res);
+    } on ApiException catch (e) {
+      if (e.statusCode != 401 || !cleaned.contains('@')) rethrow;
+      // Fallback: verify against Supabase Auth if user signed up in Supabase.
+      try {
+        final sbRes = await Supabase.instance.client.auth.signInWithPassword(
+          email: cleaned,
+          password: password,
+        );
+        final accessToken = sbRes.session?.accessToken;
+        if (accessToken != null && accessToken.isNotEmpty) {
+          return await exchangeSupabaseSession(accessToken);
+        }
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
   Future<AccountUser> register({
     required String name,
     required String email,
+    required String phone,
     required String password,
   }) async {
+    // Try Supabase Auth first so the user is also registered in Supabase.
+    try {
+      final sbRes = await Supabase.instance.client.auth.signUp(
+        email: email.trim(),
+        password: password,
+        data: {
+          'name': name.trim(),
+          'phone': phone.trim(),
+        },
+      );
+      final accessToken = sbRes.session?.accessToken;
+      if (accessToken != null && accessToken.isNotEmpty) {
+        return await exchangeSupabaseSession(
+          accessToken,
+          phone: phone.trim(),
+          name: name.trim(),
+        );
+      }
+    } catch (_) {
+      // Fall back to direct backend registration if Supabase is unavailable
+      // or email confirmation is enabled.
+    }
+
     final res = await _client.postJson(
       '/auth/register',
       body: {
         'name': name.trim(),
         'email': email.trim(),
+        'phone': phone.trim(),
         'password': password,
       },
     ) as Map<String, dynamic>;
-    final token = (res['token'] ?? res['access_token']) as String?;
-    if (token == null || token.isEmpty) {
-      throw const ApiException(
-        statusCode: 500,
-        message: 'Registration response did not include an auth token.',
+    return _saveSessionResponse(res);
+  }
+
+  Future<AccountUser> signInWithGoogle() async {
+    final client = Supabase.instance.client;
+    final completer = Completer<Session>();
+    late final StreamSubscription<AuthState> sub;
+
+    sub = client.auth.onAuthStateChange.listen((data) {
+      if (data.event == AuthChangeEvent.signedIn && data.session != null) {
+        if (!completer.isCompleted) {
+          completer.complete(data.session!);
+        }
+      }
+    });
+
+    try {
+      final launched = await client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: kIsWeb ? null : 'com.rokkha.rokkhamobile://login-callback/',
+        authScreenLaunchMode: LaunchMode.inAppBrowserView,
       );
+      if (!launched) {
+        throw const ApiException(
+          statusCode: 400,
+          message: 'Could not open Google sign-in.',
+        );
+      }
+      final session = await completer.future.timeout(
+        const Duration(minutes: 2),
+        onTimeout: () => throw const ApiException(
+          statusCode: 408,
+          message: 'Google sign-in timed out. Please try again.',
+        ),
+      );
+      return await exchangeSupabaseSession(session.accessToken);
+    } finally {
+      await sub.cancel();
     }
-    await _saveToken(token);
-    return AccountUser.fromJson(res['user'] as Map<String, dynamic>);
+  }
+
+  Future<AccountUser> savePhone(String phone) async {
+    final token = await getToken();
+    if (token == null) {
+      throw const ApiException(statusCode: 401, message: 'Not signed in');
+    }
+    final res = await _client.putJson(
+      '/auth/me/phone',
+      token: token,
+      body: {'phone': phone.trim()},
+    ) as Map<String, dynamic>;
+
+    try {
+      await Supabase.instance.client.auth.updateUser(
+        UserAttributes(data: {'phone': phone.trim()}),
+      );
+    } catch (_) {}
+
+    return AccountUser.fromJson(res);
   }
 
   Future<AccountUser?> getCurrentUser() async {
@@ -75,7 +191,10 @@ class AuthService {
       }
     } on ApiException catch (e) {
       if (e.statusCode == 401 || e.statusCode == 403) {
-        await _saveToken(null);
+        try {
+      await Supabase.instance.client.auth.signOut();
+    } catch (_) {}
+    await _saveToken(null);
       }
     } catch (_) {
       // Keep token on transient network failure.
@@ -90,6 +209,9 @@ class AuthService {
         await _client.postJson('/auth/logout', token: token);
       } catch (_) {}
     }
+    try {
+      await Supabase.instance.client.auth.signOut();
+    } catch (_) {}
     await _saveToken(null);
   }
 

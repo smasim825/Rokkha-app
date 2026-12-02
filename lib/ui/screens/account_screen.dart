@@ -16,6 +16,7 @@ class AccountScreen extends StatefulWidget {
 
 class _AccountScreenState extends State<AccountScreen> {
   bool _isRegister = false;
+  bool _needsPhoneCompletion = false;
   bool _submitting = false;
   bool _savingLocation = false;
   bool _obscure = true;
@@ -23,6 +24,7 @@ class _AccountScreenState extends State<AccountScreen> {
 
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   final _labelCtrl = TextEditingController();
 
@@ -30,12 +32,23 @@ class _AccountScreenState extends State<AccountScreen> {
   void dispose() {
     _nameCtrl.dispose();
     _emailCtrl.dispose();
+    _phoneCtrl.dispose();
     _passCtrl.dispose();
     _labelCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _submitAuth() async {
+    final isBn = context.read<AppState>().isBn;
+    if (_isRegister && _phoneCtrl.text.trim().length < 6) {
+      setState(() {
+        _error = isBn
+            ? 'অ্যাকাউন্ট তৈরি করতে ফোন নম্বর দেওয়া বাধ্যতামূলক।'
+            : 'Phone number is required to create an account.';
+      });
+      return;
+    }
+
     setState(() {
       _submitting = true;
       _error = null;
@@ -44,9 +57,10 @@ class _AccountScreenState extends State<AccountScreen> {
     try {
       if (_isRegister) {
         await state.register(
-          _nameCtrl.text,
-          _emailCtrl.text,
-          _passCtrl.text,
+          name: _nameCtrl.text,
+          email: _emailCtrl.text,
+          phone: _phoneCtrl.text,
+          password: _passCtrl.text,
         );
       } else {
         await state.login(_emailCtrl.text, _passCtrl.text);
@@ -59,6 +73,70 @@ class _AccountScreenState extends State<AccountScreen> {
         setState(() {
           _error = e.message;
           _submitting = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+          _submitting = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    final state = context.read<AppState>();
+    try {
+      await state.signInWithGoogle();
+      if (!mounted) return;
+      final phone = state.currentUser?.phone ?? '';
+      setState(() {
+        _submitting = false;
+        _needsPhoneCompletion = phone.trim().isEmpty;
+      });
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _submitting = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+          _submitting = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _saveRequiredPhone() async {
+    final isBn = context.read<AppState>().isBn;
+    final phone = _phoneCtrl.text.trim();
+    if (phone.length < 6) {
+      setState(() {
+        _error = isBn
+            ? 'অনুগ্রহ করে সঠিক ফোন নম্বর দিন।'
+            : 'Please enter a valid phone number.';
+      });
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      await context.read<AppState>().savePhone(phone);
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _needsPhoneCompletion = false;
         });
       }
     } catch (e) {
@@ -144,6 +222,8 @@ class _AccountScreenState extends State<AccountScreen> {
           ],
           if (user == null)
             _buildAuthForm(isBn)
+          else if (_needsPhoneCompletion || (user.phone ?? '').trim().isEmpty)
+            _buildPhoneCompletionCard(isBn)
           else
             _buildProfileView(state, isBn),
           const SizedBox(height: 14),
@@ -235,12 +315,25 @@ class _AccountScreenState extends State<AccountScreen> {
                 ),
               ),
               const SizedBox(height: 12),
+              TextField(
+                controller: _phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  labelText: isBn ? 'ফোন নম্বর *' : 'Phone Number *',
+                  hintText: '+8801XXXXXXXXX',
+                ),
+              ),
+              const SizedBox(height: 12),
             ],
             TextField(
               controller: _emailCtrl,
-              keyboardType: TextInputType.emailAddress,
+              keyboardType: _isRegister
+                  ? TextInputType.emailAddress
+                  : TextInputType.text,
               decoration: InputDecoration(
-                labelText: isBn ? 'ইমেইল' : 'Email',
+                labelText: _isRegister
+                    ? (isBn ? 'ইমেইল' : 'Email')
+                    : (isBn ? 'ইমেইল বা ফোন নম্বর' : 'Email or Phone Number'),
               ),
             ),
             const SizedBox(height: 12),
@@ -271,6 +364,63 @@ class _AccountScreenState extends State<AccountScreen> {
                           ? (isBn ? 'অ্যাকাউন্ট তৈরি করুন' : 'Create Account')
                           : (isBn ? 'সাইন ইন করুন' : 'Sign In'),
                     ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _submitting ? null : _signInWithGoogle,
+              icon: const Icon(Icons.g_mobiledata_rounded, size: 24),
+              label: Text(
+                isBn ? 'Google দিয়ে চালিয়ে যান' : 'Continue with Google',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPhoneCompletionCard(bool isBn) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              isBn ? 'ফোন নম্বর যোগ করুন' : 'Add Your Phone Number',
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: RokkhaColors.forestDeep,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              isBn
+                  ? 'জরুরি SOS ও পরিবারের সাথে যোগাযোগের জন্য ফোন নম্বর বাধ্যতামূলক।'
+                  : 'Phone number is required to complete your Rokkha account.',
+              style: const TextStyle(fontSize: 13, color: RokkhaColors.muted),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(
+                labelText: isBn ? 'ফোন নম্বর *' : 'Phone Number *',
+                hintText: '+8801XXXXXXXXX',
+              ),
+            ),
+            const SizedBox(height: 14),
+            ElevatedButton(
+              onPressed: _submitting ? null : _saveRequiredPhone,
+              child: _submitting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                  : Text(isBn ? 'সংরক্ষণ করুন' : 'Save & Continue'),
             ),
           ],
         ),

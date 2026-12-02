@@ -222,8 +222,8 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> login(String email, String password) async {
-    _currentUser = await auth.login(email, password);
+  Future<void> login(String identifier, String password) async {
+    _currentUser = await auth.login(identifier, password);
     notifyListeners();
     if (_currentUser?.lat != null) {
       await refreshLocationReport();
@@ -231,14 +231,34 @@ class AppState extends ChangeNotifier {
     await refreshFamilyAndChat();
   }
 
-  Future<void> register(String name, String email, String password) async {
+  Future<void> register({
+    required String name,
+    required String email,
+    required String phone,
+    required String password,
+  }) async {
     _currentUser = await auth.register(
       name: name,
       email: email,
+      phone: phone,
       password: password,
     );
     notifyListeners();
     await refreshFamilyAndChat();
+  }
+
+  Future<void> signInWithGoogle() async {
+    _currentUser = await auth.signInWithGoogle();
+    notifyListeners();
+    if (_currentUser?.lat != null) {
+      await refreshLocationReport();
+    }
+    await refreshFamilyAndChat();
+  }
+
+  Future<void> savePhone(String phone) async {
+    _currentUser = await auth.savePhone(phone);
+    notifyListeners();
   }
 
   Future<void> logout() async {

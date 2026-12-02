@@ -45,6 +45,7 @@ dependencies:
   stream_chat_flutter: ^10.7.0
   sensors_plus: ^7.1.1
   vibration: ^3.2.1
+  supabase_flutter: ^2.18.3
 
 dev_dependencies:
   flutter_test:
