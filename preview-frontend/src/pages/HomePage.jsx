@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Map,
-  Hospital,
   ChevronRight,
   ChevronLeft,
   Calendar,
@@ -53,33 +52,30 @@ export function HomePage({
     <div className="bg-[#F4F0E6] pb-6">
       {/* 1. Hero Section */}
       <div className="px-4 pt-3 pb-4 space-y-3.5">
-        <div className="relative h-[220px] rounded-[18px] overflow-hidden border border-[#E0D8C8] bg-[#F4F0E6]">
+        <div className="relative h-[268px] rounded-[18px] overflow-hidden border border-[#E0D8C8] bg-[#F4F0E6]">
           <img
             src="/images/hero.png"
             alt="Bangladesh 3D Flood Map"
-            className="w-full h-full object-cover object-right"
+            className="absolute inset-y-0 left-[14px] w-full h-full object-cover object-right"
           />
-          <div className="absolute inset-0 p-3 flex items-center">
-            <div className="w-[48%] space-y-2.5">
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                'linear-gradient(to right, #F4EFE4 0%, rgba(244,239,228,0.9) 10%, rgba(244,239,228,0) 36%)',
+            }}
+          />
+          <div className="relative z-10 h-full p-3 flex items-center">
+            <div className="w-[44%] space-y-2">
               <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#EAF3EE]/95 border border-[#247A5B]/25 text-[#1B6249] text-[8.5px] font-extrabold tracking-wide">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#247A5B]" />
                 {isBn ? 'বন্যা পূর্বাভাস' : 'AI FLOOD FORECAST'}
               </div>
-              <h1 className="text-[13.5px] leading-[1.18] font-extrabold text-[#173D32]">
+              <h1 className="text-[16px] leading-[1.15] font-extrabold text-[#173D32] tracking-tight">
                 {isBn
                   ? "পানি বাড়ার আগেই আগাম প্রস্তুতি — বন্যা থেকে জানমাল সুরক্ষায় 'রক্ষা'।"
                   : 'Intelligent flood foresight to protect lives before waters rise.'}
               </h1>
-              <button
-                type="button"
-                onClick={onGoShelters}
-                className="p-[2px] rounded-[13px] border-[1.8px] border-[#247A5B] inline-block cursor-pointer"
-              >
-                <span className="px-3.5 py-2 rounded-[10px] bg-[#247A5B] text-white font-extrabold text-[12.5px] whitespace-nowrap inline-flex items-center gap-1.5">
-                  <LifeBuoy className="w-4 h-4 shrink-0" />
-                  {isBn ? 'সাহায্য চান' : 'Request help'}
-                </span>
-              </button>
             </div>
           </div>
         </div>
@@ -106,10 +102,10 @@ export function HomePage({
             className="bg-white text-[#173D32] border border-[#E0D8C8] rounded-[18px] px-2.5 py-3 flex items-center gap-1.5 cursor-pointer"
           >
             <span className="w-7 h-7 rounded-lg bg-[#EAF3EE] flex items-center justify-center shrink-0">
-              <Hospital className="w-4 h-4 text-[#173D32]" />
+              <LifeBuoy className="w-4 h-4 text-[#173D32]" />
             </span>
             <span className="text-[12px] font-bold whitespace-nowrap flex-1 text-left">
-              {isBn ? 'আশ্রয় ও সেবা' : 'Shelters & Aid'}
+              {isBn ? 'সাহায্য চান' : 'Request Help'}
             </span>
             <ChevronRight className="w-4 h-4 text-[#4F5F53] shrink-0" />
           </button>
@@ -225,20 +221,24 @@ export function HomePage({
           <h2 className="text-[17px] font-extrabold text-[#173D32]">
             {isBn ? 'জরুরি বিপদে সাহায্য দরকার?' : 'In Immediate Flood Distress?'}
           </h2>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {[
-              ['999', isBn ? 'জাতীয় জরুরি সেবা' : 'National Emergency'],
-              ['1090', isBn ? 'আগাম বার্তা' : 'Early Warning'],
+              ['999', isBn ? 'জরুরি সেবা' : 'Emergency'],
+              ['1090', isBn ? 'আগাম বার্তা' : 'Early Warn'],
               ['333', isBn ? 'সরকারি তথ্য' : 'Citizen Info'],
             ].map(([num, label]) => (
               <a
                 key={num}
                 href={`tel:${num}`}
-                className="px-3 py-2 rounded-[20px] bg-[#EAF3EE] border border-[#E0D8C8] inline-flex items-center gap-1.5 text-xs font-extrabold text-[#173D32]"
+                className="px-2 py-2 rounded-[14px] bg-[#EAF3EE] border border-[#E0D8C8] flex flex-col items-center justify-center text-center gap-0.5 text-xs font-extrabold text-[#173D32]"
               >
-                <Phone className="w-3.5 h-3.5" />
-                <span>{num}</span>
-                <span className="font-normal text-[#4F5F53]">({label})</span>
+                <span className="inline-flex items-center gap-1">
+                  <Phone className="w-3 h-3" />
+                  <span>{num}</span>
+                </span>
+                <span className="text-[10px] font-semibold text-[#4F5F53] truncate max-w-full">
+                  {label}
+                </span>
               </a>
             ))}
           </div>
