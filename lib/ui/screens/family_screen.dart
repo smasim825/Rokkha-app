@@ -379,9 +379,16 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
   void _showError(String msg) {
     if (!mounted) return;
+    var clean = msg
+        .replaceFirst(RegExp(r'^ApiException\(\d+\):\s*'), '')
+        .replaceFirst(RegExp(r'^Exception:\s*'), '')
+        .trim();
+    if (clean == 'Target Rokkha user not found.') {
+      clean = 'User not found.';
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg),
+        content: Text(clean),
         backgroundColor: RokkhaColors.dangerAccent,
       ),
     );

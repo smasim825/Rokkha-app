@@ -18,7 +18,7 @@ class ApiException implements Exception {
   final bool isNetworkError;
 
   @override
-  String toString() => 'ApiException($statusCode): $message';
+  String toString() => message;
 }
 
 class ApiClient {
