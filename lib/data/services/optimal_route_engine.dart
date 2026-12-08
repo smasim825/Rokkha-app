@@ -575,7 +575,7 @@ class OptimalRouteEngine {
       if (shortestKm > 0 && r.km > shortestKm * 2.1 && distinct.isNotEmpty) {
         continue;
       }
-      if (_hasUTurnSpike(r.points) && distinct.isNotEmpty) {
+      if (_hasBacktrackOrSpur(r.points) && distinct.isNotEmpty) {
         continue;
       }
       final isDup = distinct.any(
@@ -650,7 +650,8 @@ class OptimalRouteEngine {
     return evaluated.take(maxRoutes).toList();
   }
 
-  static bool _hasUTurnSpike(List<({double lat, double lng})> pts) {
+  static bool _hasBacktrackOrSpur(List<({double lat, double lng})> pts) {
+    // 1. Sharp single-vertex reversal
     for (var i = 1; i < pts.length - 1; i++) {
       final dx1 = pts[i].lng - pts[i - 1].lng;
       final dy1 = pts[i].lat - pts[i - 1].lat;
@@ -658,9 +659,27 @@ class OptimalRouteEngine {
       final dy2 = pts[i + 1].lat - pts[i].lat;
       final l1 = math.sqrt(dx1 * dx1 + dy1 * dy1);
       final l2 = math.sqrt(dx2 * dx2 + dy2 * dy2);
-      if (l1 > 0.0003 && l2 > 0.0003) {
+      if (l1 > 0.00015 && l2 > 0.00015) {
         final dot = (dx1 * dx2 + dy1 * dy2) / (l1 * l2);
-        if (dot < -0.92) return true;
+        if (dot < -0.90) return true;
+      }
+    }
+
+    // 2. Out-and-back side-street spur (revisits within 45m after >120m detour)
+    if (pts.length >= 4) {
+      final cumKm = List<double>.filled(pts.length, 0.0);
+      for (var i = 1; i < pts.length; i++) {
+        cumKm[i] = cumKm[i - 1] +
+            _haversineKm(pts[i - 1].lat, pts[i - 1].lng, pts[i].lat, pts[i].lng);
+      }
+      for (var i = 0; i < pts.length - 3; i++) {
+        for (var j = i + 3; j < pts.length; j++) {
+          final pathKm = cumKm[j] - cumKm[i];
+          if (pathKm < 0.12) continue;
+          final directKm =
+              _haversineKm(pts[i].lat, pts[i].lng, pts[j].lat, pts[j].lng);
+          if (directKm < 0.045) return true;
+        }
       }
     }
     return false;
