@@ -127,9 +127,9 @@ class _AidScreenState extends State<AidScreen>
             labelColor: RokkhaColors.forest,
             unselectedLabelColor: RokkhaColors.muted,
             indicatorColor: RokkhaColors.forest,
-            labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
             labelStyle:
-                const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
             tabs: [
               Tab(
                 icon: const Icon(Icons.home_work_outlined, size: 18),
@@ -137,7 +137,7 @@ class _AidScreenState extends State<AidScreen>
               ),
               Tab(
                 icon: const Icon(Icons.phone_in_talk_outlined, size: 18),
-                text: isBn ? 'হেল্পলাইন' : 'Emergency Contacts',
+                text: isBn ? 'হেল্পলাইন' : 'Emergency',
               ),
               Tab(
                 icon: const Icon(Icons.alt_route_rounded, size: 18),
@@ -759,7 +759,7 @@ class _BestRouteTabState extends State<_BestRouteTab> {
                   children: [
                     TileLayer(
                       urlTemplate:
-                          'https://basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png',
+                          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
                       userAgentPackageName: 'com.rokkha.rokkha_mobile',
                       maxZoom: 18,
                     ),

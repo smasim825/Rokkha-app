@@ -286,12 +286,12 @@ class _MapScreenState extends State<MapScreen> {
               onTap: _handleMapTap,
             ),
             children: [
-              // Clean base layer without overlapping OSM text labels
+              // Clean no-labels base layer (ArcGIS World Light Gray Base, no API key required)
               TileLayer(
                 urlTemplate:
-                    'https://basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png',
+                    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
                 userAgentPackageName: 'com.rokkha.rokkha_mobile',
-                maxZoom: 18,
+                maxZoom: 16,
               ),
 
               // Mask out everything outside Bangladesh borders
