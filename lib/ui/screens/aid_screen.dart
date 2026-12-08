@@ -532,12 +532,23 @@ class _BestRouteTabState extends State<_BestRouteTab> {
   String? _selectedShelterId;
   int _selectedRouteIdx = 0;
   bool _loadingRoutes = false;
+  bool _simulatingRural = false;
   List<RouteOption> _routes = const [];
 
+  static const double _ruralFloodLat = 25.0658; // Sunamganj Haor flood basin
+  static const double _ruralFloodLng = 91.3950;
+
+  double get _activeLat => _simulatingRural ? _ruralFloodLat : widget.originLat;
+  double get _activeLng => _simulatingRural ? _ruralFloodLng : widget.originLng;
+  String get _activeOriginLabel => _simulatingRural
+      ? (widget.isBn
+          ? 'সুনামগঞ্জ হাওর (গ্রামীণ বন্যা এলাকা)'
+          : 'Sim: Sunamganj Rural Flood Area')
+      : widget.originLabel;
+
   List<_ShelterPin> get _shelters {
-    if (widget.assets.isNotEmpty) {
+    if (!_simulatingRural && widget.assets.isNotEmpty) {
       return widget.assets
-          .take(12)
           .map(
             (r) => _ShelterPin(
               id: r.asset.id,
@@ -549,45 +560,58 @@ class _BestRouteTabState extends State<_BestRouteTab> {
           )
           .toList();
     }
-    // Fallback local shelters around current origin when backend list is empty
-    final lat = widget.originLat;
-    final lng = widget.originLng;
+    // 8 nearby shelters around current origin (or simulated rural flood area)
+    final lat = _activeLat;
+    final lng = _activeLng;
+    final bn = widget.isBn;
     return [
       _ShelterPin(
         id: 'local_1',
-        name: widget.isBn
-            ? 'প্রাথমিক বিদ্যালয় আশ্রয়কেন্দ্র'
-            : 'Primary School Flood Shelter',
+        name: bn ? 'প্রাথমিক বিদ্যালয় আশ্রয়কেন্দ্র' : 'Primary School Shelter',
         lat: lat + 0.014,
         lng: lng + 0.012,
-        subtitle: widget.isBn ? 'নিকটস্থ আশ্রয়কেন্দ্র' : 'Primary Shelter',
       ),
       _ShelterPin(
         id: 'local_2',
-        name: widget.isBn
-            ? 'কমিউনিটি সেন্টার আশ্রয়কেন্দ্র'
-            : 'Community Center Shelter',
+        name: bn ? 'কমিউনিটি সেন্টার আশ্রয়কেন্দ্র' : 'Community Center Shelter',
         lat: lat - 0.011,
         lng: lng + 0.018,
-        subtitle: widget.isBn ? 'উঁচু ভবন আশ্রয়' : 'Elevated Hall',
       ),
       _ShelterPin(
         id: 'local_3',
-        name: widget.isBn
-            ? 'ইউনিয়ন পরিষদ ত্রাণ কেন্দ্র'
-            : 'Union Relief & Medical Hub',
+        name: bn ? 'ইউনিয়ন পরিষদ ত্রাণ কেন্দ্র' : 'Union Relief & Medical Hub',
         lat: lat + 0.019,
         lng: lng - 0.015,
-        subtitle: widget.isBn ? 'চিকিৎসা ও ত্রাণ' : 'Relief & Medical',
       ),
       _ShelterPin(
         id: 'local_4',
-        name: widget.isBn
-            ? 'উচ্চভূমি কলেজ আশ্রয়কেন্দ্র'
-            : 'High-Ground College Shelter',
+        name: bn ? 'উচ্চভূমি কলেজ আশ্রয়কেন্দ্র' : 'High-Ground College Shelter',
         lat: lat - 0.017,
         lng: lng - 0.013,
-        subtitle: widget.isBn ? 'নিরাপদ উঁচু স্থান' : 'High Ground',
+      ),
+      _ShelterPin(
+        id: 'local_5',
+        name: bn ? 'বাঁধ ঘাট আশ্রয়কেন্দ্র' : 'Embankment Ghat Shelter',
+        lat: lat + 0.008,
+        lng: lng + 0.024,
+      ),
+      _ShelterPin(
+        id: 'local_6',
+        name: bn ? 'মাদ্রাসা উঁচু মাঠ আশ্রয়' : 'Madrasah High-Ground Shelter',
+        lat: lat - 0.022,
+        lng: lng + 0.006,
+      ),
+      _ShelterPin(
+        id: 'local_7',
+        name: bn ? 'উপজেলা স্বাস্থ্য কমপ্লেক্স' : 'Upazila Health Complex',
+        lat: lat + 0.025,
+        lng: lng + 0.004,
+      ),
+      _ShelterPin(
+        id: 'local_8',
+        name: bn ? 'নদী ঘাট নিরাপদ আশ্রয়' : 'River Ghat Safe Point',
+        lat: lat - 0.007,
+        lng: lng - 0.022,
       ),
     ];
   }
@@ -614,8 +638,8 @@ class _BestRouteTabState extends State<_BestRouteTab> {
     setState(() => _loadingRoutes = true);
     final targetId = shelter.id;
     final found = await OptimalRouteEngine.fetchRealRoadRoutes(
-      originLat: widget.originLat,
-      originLng: widget.originLng,
+      originLat: _activeLat,
+      originLng: _activeLng,
       shelterLat: shelter.lat,
       shelterLng: shelter.lng,
       shelterName: shelter.name,
@@ -639,9 +663,19 @@ class _BestRouteTabState extends State<_BestRouteTab> {
   void _selectShelter(_ShelterPin s) {
     _selectedShelterId = s.id;
     _recomputeRoutes();
-    final midLat = (widget.originLat + s.lat) / 2;
-    final midLng = (widget.originLng + s.lng) / 2;
+    final midLat = (_activeLat + s.lat) / 2;
+    final midLng = (_activeLng + s.lng) / 2;
     _mapController.move(LatLng(midLat, midLng), 13.4);
+  }
+
+  void _toggleRuralSimulation() {
+    setState(() {
+      _simulatingRural = !_simulatingRural;
+      _selectedShelterId = null;
+      _routes = const [];
+      _selectedRouteIdx = 0;
+    });
+    _mapController.move(LatLng(_activeLat, _activeLng), 12.8);
   }
 
   @override
@@ -674,20 +708,85 @@ class _BestRouteTabState extends State<_BestRouteTab> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      '${isBn ? "অবস্থান" : "Origin"}: ${widget.originLabel}',
+                      '${isBn ? "অবস্থান" : "Origin"}: $_activeOriginLabel',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
-                        fontSize: 13,
+                        fontSize: 12.5,
                         color: RokkhaColors.forestDeep,
                       ),
                     ),
                   ),
-                  TextButton.icon(
-                    onPressed: widget.locating ? null : widget.onUseGps,
-                    icon: const Icon(Icons.gps_fixed, size: 15),
-                    label: Text(
-                      isBn ? 'জিপিএস' : 'Use GPS',
-                      style: const TextStyle(fontSize: 12),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 6),
+                        minimumSize: const Size(0, 34),
+                        side: const BorderSide(color: RokkhaColors.border),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      onPressed: widget.locating
+                          ? null
+                          : () {
+                              if (_simulatingRural) {
+                                setState(() {
+                                  _simulatingRural = false;
+                                  _selectedShelterId = null;
+                                  _routes = const [];
+                                });
+                              }
+                              widget.onUseGps();
+                            },
+                      icon: const Icon(Icons.gps_fixed, size: 14),
+                      label: Text(
+                        isBn ? 'জিপিএস অবস্থান' : 'Use GPS',
+                        style: const TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: _simulatingRural
+                            ? RokkhaColors.warningSoft
+                            : RokkhaColors.page,
+                        foregroundColor: _simulatingRural
+                            ? RokkhaColors.warning
+                            : RokkhaColors.forestDeep,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 6),
+                        minimumSize: const Size(0, 34),
+                        side: BorderSide(
+                          color: _simulatingRural
+                              ? RokkhaColors.amber
+                              : RokkhaColors.border,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      onPressed: _toggleRuralSimulation,
+                      icon: const Icon(Icons.flood_outlined, size: 14),
+                      label: Text(
+                        _simulatingRural
+                            ? (isBn ? 'সিমুলেশন বন্ধ' : 'Exit Simulation')
+                            : (isBn ? 'গ্রামীণ বন্যা সিমুলেট' : 'Simulate Flood Area'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ),
                 ],
@@ -750,8 +849,8 @@ class _BestRouteTabState extends State<_BestRouteTab> {
                 FlutterMap(
                   mapController: _mapController,
                   options: MapOptions(
-                    initialCenter: LatLng(widget.originLat, widget.originLng),
-                    initialZoom: 13.2,
+                    initialCenter: LatLng(_activeLat, _activeLng),
+                    initialZoom: 13.0,
                     minZoom: 6.0,
                     maxZoom: 17.0,
                   ),
@@ -792,25 +891,26 @@ class _BestRouteTabState extends State<_BestRouteTab> {
                       markers: [
                         // User Origin Marker
                         Marker(
-                          point: LatLng(widget.originLat, widget.originLng),
-                          width: 36,
-                          height: 36,
+                          point: LatLng(_activeLat, _activeLng),
+                          width: 26,
+                          height: 26,
                           child: Container(
                             decoration: BoxDecoration(
                               color: RokkhaColors.forestDeep,
                               shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 2),
+                              border:
+                                  Border.all(color: Colors.white, width: 1.8),
                             ),
                             child: const Icon(Icons.my_location,
-                                size: 18, color: Colors.white),
+                                size: 14, color: Colors.white),
                           ),
                         ),
-                        // Shelter Home-Symbol Markers
+                        // Shelter Home-Symbol Markers (compact)
                         for (final s in shelters)
                           Marker(
                             point: LatLng(s.lat, s.lng),
-                            width: 42,
-                            height: 42,
+                            width: 28,
+                            height: 28,
                             child: GestureDetector(
                               onTap: () => _selectShelter(s),
                               child: Container(
@@ -823,19 +923,19 @@ class _BestRouteTabState extends State<_BestRouteTab> {
                                     color: selected?.id == s.id
                                         ? Colors.white
                                         : RokkhaColors.forestDeep,
-                                    width: 2,
+                                    width: 1.5,
                                   ),
                                   boxShadow: const [
                                     BoxShadow(
                                       color: Colors.black26,
-                                      blurRadius: 4,
-                                      offset: Offset(0, 2),
+                                      blurRadius: 3,
+                                      offset: Offset(0, 1.5),
                                     ),
                                   ],
                                 ),
                                 child: Icon(
                                   Icons.home_rounded,
-                                  size: 20,
+                                  size: 14,
                                   color: selected?.id == s.id
                                       ? Colors.white
                                       : RokkhaColors.forestDeep,
@@ -865,7 +965,7 @@ class _BestRouteTabState extends State<_BestRouteTab> {
                               : 'Tap any 🏠 shelter on the map')
                           : _loadingRoutes
                               ? '${selected.name} • ${isBn ? "পথ খোঁজা হচ্ছে…" : "Finding real routes…"}'
-                              : '${selected.name} • ${_routes.length}/4 ${isBn ? "টি পথ" : "routes"}',
+                              : '${selected.name} • ${_routes.length}/6 ${isBn ? "টি পথ" : "routes"}',
                       style: const TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
@@ -902,57 +1002,84 @@ class _BestRouteTabState extends State<_BestRouteTab> {
                 ),
               ),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
+              // Row 1 (1x3): Water Depth with icons
+              Row(
                 children: [
-                  ChoiceChip(
-                    label: Text(isBn ? 'স্বাভাবিক পানি' : 'Normal Water'),
-                    selected: _extraWaterDepthM == 0.0,
-                    onSelected: (_) {
-                      _extraWaterDepthM = 0.0;
-                      _recomputeRoutes();
-                    },
+                  Expanded(
+                    child: _OptionGridBtn(
+                      selected: _extraWaterDepthM == 0.0,
+                      icon: Icons.water_drop_outlined,
+                      label: isBn ? 'স্বাভাবিক' : 'Normal',
+                      onTap: () {
+                        _extraWaterDepthM = 0.0;
+                        _recomputeRoutes();
+                      },
+                    ),
                   ),
-                  ChoiceChip(
-                    label: Text(isBn ? 'হাঁটু পানি (+0.3m)' : 'Knee-Deep (+0.3m)'),
-                    selected: _extraWaterDepthM == 0.3,
-                    onSelected: (_) {
-                      _extraWaterDepthM = 0.3;
-                      _recomputeRoutes();
-                    },
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _OptionGridBtn(
+                      selected: _extraWaterDepthM == 0.3,
+                      icon: Icons.waves_rounded,
+                      label: isBn ? 'হাঁটু (0.3m)' : 'Knee (0.3m)',
+                      onTap: () {
+                        _extraWaterDepthM = 0.3;
+                        _recomputeRoutes();
+                      },
+                    ),
                   ),
-                  ChoiceChip(
-                    label: Text(isBn ? 'গভীর পানি (+0.7m)' : 'Deep Water (+0.7m)'),
-                    selected: _extraWaterDepthM == 0.7,
-                    onSelected: (_) {
-                      _extraWaterDepthM = 0.7;
-                      _recomputeRoutes();
-                    },
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _OptionGridBtn(
+                      selected: _extraWaterDepthM == 0.7,
+                      icon: Icons.flood_rounded,
+                      label: isBn ? 'গভীর (0.7m)' : 'Deep (0.7m)',
+                      onTap: () {
+                        _extraWaterDepthM = 0.7;
+                        _recomputeRoutes();
+                      },
+                    ),
                   ),
-                  FilterChip(
-                    label: Text(isBn ? 'প্লাবিত রাস্তা বাদ' : 'Avoid Flooded Roads'),
-                    selected: _blockFloodedRoads,
-                    onSelected: (v) {
-                      _blockFloodedRoads = v;
-                      _recomputeRoutes();
-                    },
+                ],
+              ),
+              const SizedBox(height: 6),
+              // Row 2 (1x3): Road & Boat Filters with icons
+              Row(
+                children: [
+                  Expanded(
+                    child: _OptionGridBtn(
+                      selected: _blockFloodedRoads,
+                      icon: Icons.block_rounded,
+                      label: isBn ? 'প্লাবিত বাদ' : 'No Flooded',
+                      onTap: () {
+                        _blockFloodedRoads = !_blockFloodedRoads;
+                        _recomputeRoutes();
+                      },
+                    ),
                   ),
-                  FilterChip(
-                    label: Text(isBn ? 'উচ্চ ঝুঁকি বাদ' : 'Avoid High Risk'),
-                    selected: _blockHighRiskSegments,
-                    onSelected: (v) {
-                      _blockHighRiskSegments = v;
-                      _recomputeRoutes();
-                    },
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _OptionGridBtn(
+                      selected: _blockHighRiskSegments,
+                      icon: Icons.warning_amber_rounded,
+                      label: isBn ? 'ঝুঁকি বাদ' : 'No High Risk',
+                      onTap: () {
+                        _blockHighRiskSegments = !_blockHighRiskSegments;
+                        _recomputeRoutes();
+                      },
+                    ),
                   ),
-                  FilterChip(
-                    label: Text(isBn ? 'নৌকা চালু' : 'Boats Available'),
-                    selected: _allowBoats,
-                    onSelected: (v) {
-                      _allowBoats = v;
-                      _recomputeRoutes();
-                    },
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _OptionGridBtn(
+                      selected: _allowBoats,
+                      icon: Icons.directions_boat_outlined,
+                      label: isBn ? 'নৌকা চালু' : 'Boats On',
+                      onTap: () {
+                        _allowBoats = !_allowBoats;
+                        _recomputeRoutes();
+                      },
+                    ),
                   ),
                 ],
               ),
@@ -1032,21 +1159,29 @@ class _BestRouteTabState extends State<_BestRouteTab> {
                 ),
                 if (_routes.length > 1) ...[
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (int i = 0; i < _routes.length; i++)
-                        ChoiceChip(
-                          label: Text(
-                            'Path ${i + 1}: ${_routes[i].totalKm}km • risk ${_routes[i].totalRisk}',
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                          selected: _selectedRouteIdx == i,
-                          onSelected: (_) =>
-                              setState(() => _selectedRouteIdx = i),
-                        ),
-                    ],
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: _routes.length,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 6,
+                      mainAxisSpacing: 6,
+                      mainAxisExtent: 38,
+                    ),
+                    itemBuilder: (ctx, i) {
+                      final r = _routes[i];
+                      final isBoat = r.modes.contains('boat');
+                      return _OptionGridBtn(
+                        selected: _selectedRouteIdx == i,
+                        icon: isBoat
+                            ? Icons.directions_boat_outlined
+                            : Icons.alt_route_rounded,
+                        label: 'Path ${i + 1}: ${r.totalKm}km • R${r.totalRisk}',
+                        onTap: () => setState(() => _selectedRouteIdx = i),
+                      );
+                    },
                   ),
                 ],
               ],
@@ -1103,6 +1238,66 @@ class _StrategyChip extends StatelessWidget {
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: selected ? Colors.white : RokkhaColors.forestDeep,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OptionGridBtn extends StatelessWidget {
+  const _OptionGridBtn({
+    required this.selected,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? RokkhaColors.brandSoft : RokkhaColors.page,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? RokkhaColors.brand : RokkhaColors.border,
+            width: selected ? 1.4 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 14,
+              color: selected
+                  ? RokkhaColors.brandStrong
+                  : RokkhaColors.forestDeep,
+            ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: selected
+                      ? RokkhaColors.brandStrong
+                      : RokkhaColors.forestDeep,
                 ),
               ),
             ),

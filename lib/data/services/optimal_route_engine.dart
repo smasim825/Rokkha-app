@@ -111,7 +111,7 @@ class RouteOption {
 class OptimalRouteEngine {
   OptimalRouteEngine._();
 
-  static const int maxRoutes = 4;
+  static const int maxRoutes = 6;
   static const int maxHops = 6;
 
   static const Map<String, double> _maxDepthByMode = {
@@ -500,27 +500,38 @@ class OptimalRouteEngine {
     try {
       await queryOsrm('$originLng,$originLat;$shelterLng,$shelterLat');
 
-      // If OSRM returned fewer than 3 alternatives, query 2 lateral via-points
-      // so the user sees 2-4 real street-following route options.
-      if (rawRoutes.length < 3) {
+      // If OSRM returned fewer than 5 alternatives, query lateral via-points
+      // so the user has up to 6 real street-following route options.
+      if (rawRoutes.length < 5) {
         final dLat = shelterLat - originLat;
         final dLng = shelterLng - originLng;
         final len = math.sqrt(dLat * dLat + dLng * dLng);
         if (len > 0) {
           final pLat = -dLng / len;
           final pLng = dLat / len;
-          final spread = math.max(0.003, len * 0.25);
+          final spread1 = math.max(0.003, len * 0.25);
+          final spread2 = math.max(0.005, len * 0.45);
           final midLat = (originLat + shelterLat) / 2;
           final midLng = (originLng + shelterLng) / 2;
           await Future.wait([
             queryOsrm(
               '$originLng,$originLat;'
-              '${midLng + pLng * spread},${midLat + pLat * spread};'
+              '${midLng + pLng * spread1},${midLat + pLat * spread1};'
               '$shelterLng,$shelterLat',
             ).catchError((_) {}),
             queryOsrm(
               '$originLng,$originLat;'
-              '${midLng - pLng * spread},${midLat - pLat * spread};'
+              '${midLng - pLng * spread1},${midLat - pLat * spread1};'
+              '$shelterLng,$shelterLat',
+            ).catchError((_) {}),
+            queryOsrm(
+              '$originLng,$originLat;'
+              '${midLng + pLng * spread2},${midLat + pLat * spread2};'
+              '$shelterLng,$shelterLat',
+            ).catchError((_) {}),
+            queryOsrm(
+              '$originLng,$originLat;'
+              '${midLng - pLng * spread2},${midLat - pLat * spread2};'
               '$shelterLng,$shelterLat',
             ).catchError((_) {}),
           ]);
@@ -572,6 +583,8 @@ class OptimalRouteEngine {
       (mode: '4x4', baseDepth: 0.12, baseRisk: 2.1, isWaterway: false),
       (mode: 'rescue_truck', baseDepth: 0.22, baseRisk: 3.4, isWaterway: false),
       (mode: 'boat', baseDepth: 0.90, baseRisk: 2.8, isWaterway: true),
+      (mode: '4x4', baseDepth: 0.08, baseRisk: 1.5, isWaterway: false),
+      (mode: 'boat', baseDepth: 1.05, baseRisk: 2.4, isWaterway: true),
     ];
 
     final evaluated = <RouteOption>[];
