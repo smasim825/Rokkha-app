@@ -23,6 +23,12 @@ class _MapScreenState extends State<MapScreen> {
   final MapController _mapController = MapController();
   static const LatLng _bangladeshCenter = LatLng(23.75, 90.35);
   static const double _defaultZoom = 6.8;
+  static final CameraConstraint _cameraConstraint = CameraConstraint.contain(
+    bounds: LatLngBounds(
+      const LatLng(20.0, 87.5),
+      const LatLng(27.2, 93.2),
+    ),
+  );
 
   bool _locating = false;
   LatLng? _pinnedPoint;
@@ -34,6 +40,7 @@ class _MapScreenState extends State<MapScreen> {
   List<RiverLabelGeo> _riverLabels = const [];
   MaskGeo? _mask;
   List<AssetNearResult> _nearbyShelters = const [];
+  final ValueNotifier<double> _zoomNotifier = ValueNotifier<double>(_defaultZoom);
 
   @override
   void initState() {
@@ -141,14 +148,22 @@ class _MapScreenState extends State<MapScreen> {
     }
   }
 
+  void _onMapPositionChanged(MapCamera pos, bool hasGesture) {
+    if (hasGesture && (pos.zoom - _zoomNotifier.value).abs() >= 0.15) {
+      _zoomNotifier.value = pos.zoom;
+    }
+  }
+
   void _zoomBy(double delta) {
     final cam = _mapController.camera;
     final nextZoom = (cam.zoom + delta).clamp(5.5, 16.0);
     _mapController.move(cam.center, nextZoom);
+    _zoomNotifier.value = nextZoom;
   }
 
   void _resetView() {
     _mapController.move(_bangladeshCenter, _defaultZoom);
+    _zoomNotifier.value = _defaultZoom;
   }
 
   void _openDistrictSearch(AppState state) {
@@ -266,18 +281,15 @@ class _MapScreenState extends State<MapScreen> {
               minZoom: 5.5,
               maxZoom: 16.0,
               backgroundColor: RokkhaColors.page,
-              cameraConstraint: CameraConstraint.contain(
-                bounds: LatLngBounds(
-                  const LatLng(20.0, 87.5),
-                  const LatLng(27.2, 93.2),
-                ),
-              ),
+              cameraConstraint: _cameraConstraint,
+              onPositionChanged: _onMapPositionChanged,
               onTap: _handleMapTap,
             ),
             children: [
-              // Crisp OpenStreetMap base layer inside Bangladesh
+              // Clean base layer without overlapping OSM text labels
               TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                urlTemplate:
+                    'https://basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.rokkha.rokkha_mobile',
                 maxZoom: 18,
               ),
@@ -351,6 +363,16 @@ class _MapScreenState extends State<MapScreen> {
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 0.5,
                                     color: RokkhaColors.forestDeep,
+                                    shadows: [
+                                      Shadow(
+                                        color: RokkhaColors.page,
+                                        blurRadius: 4,
+                                      ),
+                                      Shadow(
+                                        color: RokkhaColors.page,
+                                        blurRadius: 8,
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -359,29 +381,41 @@ class _MapScreenState extends State<MapScreen> {
                       .toList(),
                 ),
 
-              // Major River Name Labels (rank 1)
+              // Major River Name Labels (shown when zoomed in so labels never overlap)
               if (_riverLabels.isNotEmpty)
-                MarkerLayer(
-                  markers: _riverLabels
-                      .map((r) => Marker(
-                            point: r.point,
-                            width: 90,
-                            height: 18,
-                            child: IgnorePointer(
-                              child: Center(
-                                child: Text(
-                                  (isBn && r.bn != null) ? r.bn! : r.en,
-                                  style: const TextStyle(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w700,
-                                    fontStyle: FontStyle.italic,
-                                    color: RokkhaColors.riverText,
+                ValueListenableBuilder<double>(
+                  valueListenable: _zoomNotifier,
+                  builder: (context, zoom, _) {
+                    if (zoom < 7.5) return const SizedBox.shrink();
+                    return MarkerLayer(
+                      markers: _riverLabels
+                          .map((r) => Marker(
+                                point: r.point,
+                                width: 90,
+                                height: 18,
+                                child: IgnorePointer(
+                                  child: Center(
+                                    child: Text(
+                                      (isBn && r.bn != null) ? r.bn! : r.en,
+                                      style: const TextStyle(
+                                        fontSize: 8.5,
+                                        fontWeight: FontWeight.w700,
+                                        fontStyle: FontStyle.italic,
+                                        color: RokkhaColors.riverText,
+                                        shadows: [
+                                          Shadow(
+                                            color: RokkhaColors.page,
+                                            blurRadius: 4,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
-                          ))
-                      .toList(),
+                              ))
+                          .toList(),
+                    );
+                  },
                 ),
 
               // Nearby Shelters Pins
