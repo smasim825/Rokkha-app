@@ -531,6 +531,7 @@ class _BestRouteTabState extends State<_BestRouteTab> {
 
   String? _selectedShelterId;
   int _selectedRouteIdx = 0;
+  bool _loadingRoutes = false;
   List<RouteOption> _routes = const [];
 
   List<_ShelterPin> get _shelters {
@@ -599,29 +600,25 @@ class _BestRouteTabState extends State<_BestRouteTab> {
     return null;
   }
 
-  void _recomputeRoutes() {
+  Future<void> _recomputeRoutes() async {
     final shelter = _selectedShelter;
     if (shelter == null) {
       setState(() {
         _routes = const [];
         _selectedRouteIdx = 0;
+        _loadingRoutes = false;
       });
       return;
     }
 
-    final graph = OptimalRouteEngine.buildCorridorGraph(
+    setState(() => _loadingRoutes = true);
+    final targetId = shelter.id;
+    final found = await OptimalRouteEngine.fetchRealRoadRoutes(
       originLat: widget.originLat,
       originLng: widget.originLng,
       shelterLat: shelter.lat,
       shelterLng: shelter.lng,
       shelterName: shelter.name,
-    );
-
-    final found = OptimalRouteEngine.findRoutes(
-      nodes: graph.nodes,
-      edges: graph.edges,
-      originId: 'origin',
-      destinationId: 'shelter',
       strategy: _strategy,
       conditions: RouteConditions(
         extraWaterDepthM: _extraWaterDepthM,
@@ -631,9 +628,11 @@ class _BestRouteTabState extends State<_BestRouteTab> {
       ),
     );
 
+    if (!mounted || _selectedShelterId != targetId) return;
     setState(() {
       _routes = found;
       _selectedRouteIdx = 0;
+      _loadingRoutes = false;
     });
   }
 
@@ -771,16 +770,16 @@ class _BestRouteTabState extends State<_BestRouteTab> {
                             if (i != _selectedRouteIdx)
                               Polyline(
                                 points: _routes[i]
-                                    .nodePath
-                                    .map((n) => LatLng(n.lat, n.lng))
+                                    .polylinePoints
+                                    .map((p) => LatLng(p.lat, p.lng))
                                     .toList(),
-                                color: RokkhaColors.muted.withAlpha(110),
-                                strokeWidth: 3.0,
+                                color: RokkhaColors.muted.withAlpha(130),
+                                strokeWidth: 3.2,
                               ),
                           if (activeRoute != null)
                             Polyline(
-                              points: activeRoute.nodePath
-                                  .map((n) => LatLng(n.lat, n.lng))
+                              points: activeRoute.polylinePoints
+                                  .map((p) => LatLng(p.lat, p.lng))
                                   .toList(),
                               color: _strategy == RouteStrategy.leastRisk
                                   ? RokkhaColors.brand
@@ -864,7 +863,9 @@ class _BestRouteTabState extends State<_BestRouteTab> {
                           ? (isBn
                               ? 'মানচিত্রে যেকোনো 🏠 আশ্রয়কেন্দ্রে ট্যাপ করুন'
                               : 'Tap any 🏠 shelter on the map')
-                          : '${selected.name} • ${_routes.length}/4 ${isBn ? "টি পথ" : "routes"}',
+                          : _loadingRoutes
+                              ? '${selected.name} • ${isBn ? "পথ খোঁজা হচ্ছে…" : "Finding real routes…"}'
+                              : '${selected.name} • ${_routes.length}/4 ${isBn ? "টি পথ" : "routes"}',
                       style: const TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
@@ -961,7 +962,7 @@ class _BestRouteTabState extends State<_BestRouteTab> {
         const SizedBox(height: 10),
 
         // Route Results (0..4 routes)
-        if (selected != null && _routes.isEmpty)
+        if (selected != null && !_loadingRoutes && _routes.isEmpty)
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(

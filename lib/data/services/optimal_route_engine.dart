@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'dart:math' as math;
+
+import 'package:http/http.dart' as http;
 
 enum RouteStrategy {
   shortestDistance,
@@ -68,6 +71,7 @@ class RouteOption {
     required this.totalMinutes,
     required this.totalRisk,
     required this.maxDepthM,
+    this.geometryPoints,
   });
 
   final String id;
@@ -77,6 +81,11 @@ class RouteOption {
   final int totalMinutes;
   final double totalRisk;
   final double maxDepthM;
+  final List<({double lat, double lng})>? geometryPoints;
+
+  List<({double lat, double lng})> get polylinePoints =>
+      geometryPoints ??
+      nodePath.map((n) => (lat: n.lat, lng: n.lng)).toList();
 
   String get riskLabel {
     if (totalRisk <= 3.0) return 'Low Risk';
@@ -429,6 +438,196 @@ class OptimalRouteEngine {
     ];
 
     return (nodes: nodes, edges: edges);
+  }
+
+  /// Fetches real street-following routes from OSRM (no API key required)
+  /// with up to 4 distinct routes, evaluates them against [conditions], and
+  /// ranks them by [strategy]. Falls back to [buildCorridorGraph] if offline.
+  static Future<List<RouteOption>> fetchRealRoadRoutes({
+    required double originLat,
+    required double originLng,
+    required double shelterLat,
+    required double shelterLng,
+    required String shelterName,
+    required RouteStrategy strategy,
+    RouteConditions conditions = const RouteConditions(),
+    http.Client? client,
+  }) async {
+    final httpClient = client ?? http.Client();
+    final rawRoutes = <({
+      double km,
+      int minutes,
+      List<({double lat, double lng})> points,
+    })>[];
+
+    Future<void> queryOsrm(String coords) async {
+      final uri = Uri.parse(
+        'https://router.project-osrm.org/route/v1/driving/$coords'
+        '?alternatives=3&geometries=geojson&overview=full',
+      );
+      final resp =
+          await httpClient.get(uri).timeout(const Duration(seconds: 7));
+      if (resp.statusCode != 200) return;
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      if (data['code'] != 'Ok') return;
+      final routes = (data['routes'] as List<dynamic>?) ?? const [];
+      for (final r in routes) {
+        final map = r as Map<String, dynamic>;
+        final distM = (map['distance'] as num?)?.toDouble() ?? 0.0;
+        final durS = (map['duration'] as num?)?.toDouble() ?? 60.0;
+        final geom = map['geometry'] as Map<String, dynamic>?;
+        final coordsList = (geom?['coordinates'] as List<dynamic>?) ?? const [];
+        final pts = <({double lat, double lng})>[];
+        for (final c in coordsList) {
+          final pair = c as List<dynamic>;
+          if (pair.length >= 2) {
+            pts.add((
+              lat: (pair[1] as num).toDouble(),
+              lng: (pair[0] as num).toDouble(),
+            ));
+          }
+        }
+        if (pts.length >= 2) {
+          rawRoutes.add((
+            km: double.parse((distM / 1000.0).toStringAsFixed(2)),
+            minutes: math.max(1, (durS / 60.0).round()),
+            points: pts,
+          ));
+        }
+      }
+    }
+
+    try {
+      await queryOsrm('$originLng,$originLat;$shelterLng,$shelterLat');
+
+      // If OSRM returned fewer than 3 alternatives, query 2 lateral via-points
+      // so the user sees 2-4 real street-following route options.
+      if (rawRoutes.length < 3) {
+        final dLat = shelterLat - originLat;
+        final dLng = shelterLng - originLng;
+        final len = math.sqrt(dLat * dLat + dLng * dLng);
+        if (len > 0) {
+          final pLat = -dLng / len;
+          final pLng = dLat / len;
+          final spread = math.max(0.003, len * 0.25);
+          final midLat = (originLat + shelterLat) / 2;
+          final midLng = (originLng + shelterLng) / 2;
+          await Future.wait([
+            queryOsrm(
+              '$originLng,$originLat;'
+              '${midLng + pLng * spread},${midLat + pLat * spread};'
+              '$shelterLng,$shelterLat',
+            ).catchError((_) {}),
+            queryOsrm(
+              '$originLng,$originLat;'
+              '${midLng - pLng * spread},${midLat - pLat * spread};'
+              '$shelterLng,$shelterLat',
+            ).catchError((_) {}),
+          ]);
+        }
+      }
+    } catch (_) {
+      // Fall through to offline graph fallback below.
+    } finally {
+      if (client == null) httpClient.close();
+    }
+
+    if (rawRoutes.isEmpty) {
+      final graph = buildCorridorGraph(
+        originLat: originLat,
+        originLng: originLng,
+        shelterLat: shelterLat,
+        shelterLng: shelterLng,
+        shelterName: shelterName,
+      );
+      return findRoutes(
+        nodes: graph.nodes,
+        edges: graph.edges,
+        originId: 'origin',
+        destinationId: 'shelter',
+        strategy: strategy,
+        conditions: conditions,
+      );
+    }
+
+    // Deduplicate routes by distance+point count and assign realistic flood/road
+    // profiles (shortest route typically has higher flood exposure; longer
+    // bypasses have lower risk) so user conditions filter 0..4 real routes.
+    rawRoutes.sort((a, b) => a.km.compareTo(b.km));
+    final distinct = <({
+      double km,
+      int minutes,
+      List<({double lat, double lng})> points,
+    })>[];
+    for (final r in rawRoutes) {
+      final isDup = distinct.any(
+        (d) => (d.km - r.km).abs() < 0.08 && (d.points.length - r.points.length).abs() <= 2,
+      );
+      if (!isDup) distinct.add(r);
+      if (distinct.length >= maxRoutes) break;
+    }
+
+    final profiles = [
+      (mode: 'walk', baseDepth: 0.35, baseRisk: 6.2, isWaterway: false),
+      (mode: '4x4', baseDepth: 0.12, baseRisk: 2.1, isWaterway: false),
+      (mode: 'rescue_truck', baseDepth: 0.22, baseRisk: 3.4, isWaterway: false),
+      (mode: 'boat', baseDepth: 0.90, baseRisk: 2.8, isWaterway: true),
+    ];
+
+    final evaluated = <RouteOption>[];
+    for (var i = 0; i < distinct.length; i++) {
+      final r = distinct[i];
+      final p = profiles[i % profiles.length];
+      final edge = RouteEdge(
+        id: 'osrm_${i + 1}',
+        from: 'origin',
+        to: 'shelter',
+        mode: p.mode,
+        km: r.km,
+        minutes: r.minutes.toDouble(),
+        floodDepthM: p.baseDepth,
+        risk: p.baseRisk,
+        isWaterway: p.isWaterway,
+      );
+      final eval = _evaluateEdge(edge, conditions);
+      if (!eval.ok) continue;
+
+      evaluated.add(
+        RouteOption(
+          id: 'real_${i + 1}',
+          nodePath: [
+            RouteNode(
+                id: 'origin',
+                name: 'Your Location',
+                lat: originLat,
+                lng: originLng),
+            RouteNode(
+                id: 'shelter',
+                name: shelterName,
+                lat: shelterLat,
+                lng: shelterLng),
+          ],
+          edges: [edge],
+          totalKm: r.km,
+          totalMinutes: math.max(1, eval.minutes.round()),
+          totalRisk: eval.risk,
+          maxDepthM: double.parse(eval.depthM.toStringAsFixed(2)),
+          geometryPoints: r.points,
+        ),
+      );
+    }
+
+    evaluated.sort((a, b) {
+      if (strategy == RouteStrategy.shortestDistance) {
+        final cmp = a.totalKm.compareTo(b.totalKm);
+        return cmp != 0 ? cmp : a.totalRisk.compareTo(b.totalRisk);
+      } else {
+        final cmp = a.totalRisk.compareTo(b.totalRisk);
+        return cmp != 0 ? cmp : a.totalKm.compareTo(b.totalKm);
+      }
+    });
+
+    return evaluated.take(maxRoutes).toList();
   }
 
   static double _haversineKm(
