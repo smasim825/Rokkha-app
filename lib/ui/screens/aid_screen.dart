@@ -836,7 +836,7 @@ class _BestRouteTabState extends State<_BestRouteTab> {
         ClipRRect(
           borderRadius: BorderRadius.circular(18),
           child: Container(
-            height: 290,
+            height: 410,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: RokkhaColors.border),

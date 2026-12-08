@@ -4,13 +4,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/rokkha_theme.dart';
 import '../../data/models/flood_simulation_scenario.dart';
 import '../../data/services/optimal_route_engine.dart';
 
-enum _SimStage { situation, mapSelect, compareRoutes, playback, completed }
+enum _SimStage { mapSelect, compareRoutes, playback, completed }
 
 class FloodSimulationScreen extends StatefulWidget {
   const FloodSimulationScreen({super.key});
@@ -25,7 +24,7 @@ class _FloodSimulationScreenState extends State<FloodSimulationScreen>
   late final AnimationController _pulseCtrl;
 
   HistoricalFloodScenario _scenario = HistoricalFloodScenarios.sunamganjJune2022;
-  _SimStage _stage = _SimStage.situation;
+  _SimStage _stage = _SimStage.mapSelect;
 
   bool _showHazards = true;
   bool _showShelters = true;
@@ -75,7 +74,7 @@ class _FloodSimulationScreenState extends State<FloodSimulationScreen>
     _playTimer?.cancel();
     setState(() {
       _scenario = next;
-      _stage = _SimStage.situation;
+      _stage = _SimStage.mapSelect;
       _selectedShelter = null;
       _optionA = null;
       _optionB = null;
@@ -296,317 +295,189 @@ class _FloodSimulationScreenState extends State<FloodSimulationScreen>
       ),
       body: Column(
         children: [
-          // Top Judge Control Strip (Layer toggles + stage indicator)
+          // Best-Route-style Origin + Route Priority Header
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
             decoration: const BoxDecoration(
-              color: Color(0xFFEDEBE2),
+              color: RokkhaColors.surface,
               border: Border(bottom: BorderSide(color: RokkhaColors.border)),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFC69A50).withAlpha(40),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFC69A50)),
-                  ),
-                  child: Text(
-                    _stageLabel(),
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF263B32),
+                Row(
+                  children: [
+                    const Icon(Icons.my_location_rounded,
+                        size: 15, color: Color(0xFF263B32)),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Origin: ${s.dateLabel} • ${s.locationLabel}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: RokkhaColors.ink,
+                        ),
+                      ),
                     ),
-                  ),
+                    _MiniToggle(
+                      active: _showHazards,
+                      icon: Icons.waves_rounded,
+                      label: 'Hazards',
+                      onTap: () => setState(() => _showHazards = !_showHazards),
+                    ),
+                    const SizedBox(width: 5),
+                    _MiniToggle(
+                      active: _showShelters,
+                      icon: Icons.home_rounded,
+                      label: 'Shelters',
+                      onTap: () =>
+                          setState(() => _showShelters = !_showShelters),
+                    ),
+                  ],
                 ),
-                const Spacer(),
-                if (_stage != _SimStage.situation) ...[
-                  _MiniToggle(
-                    active: _showHazards,
-                    icon: Icons.waves_rounded,
-                    label: 'Hazards',
-                    onTap: () => setState(() => _showHazards = !_showHazards),
-                  ),
-                  const SizedBox(width: 6),
-                  _MiniToggle(
-                    active: _showShelters,
-                    icon: Icons.home_rounded,
-                    label: 'Shelters',
-                    onTap: () => setState(() => _showShelters = !_showShelters),
-                  ),
-                ],
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _preference = RouteStrategy.shortestDistance;
+                            if (_selectedShelter != null &&
+                                _stage == _SimStage.mapSelect) {
+                              _stage = _SimStage.compareRoutes;
+                            }
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _preference == RouteStrategy.shortestDistance
+                                ? const Color(0xFF263B32)
+                                : const Color(0xFFF6F4EC),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: _preference == RouteStrategy.shortestDistance
+                                  ? const Color(0xFF263B32)
+                                  : RokkhaColors.border,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.straighten_rounded,
+                                size: 15,
+                                color: _preference == RouteStrategy.shortestDistance
+                                    ? Colors.white
+                                    : RokkhaColors.ink,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Best Distance',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: _preference ==
+                                          RouteStrategy.shortestDistance
+                                      ? Colors.white
+                                      : RokkhaColors.ink,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _preference = RouteStrategy.leastRisk;
+                            if (_selectedShelter != null &&
+                                _stage == _SimStage.mapSelect) {
+                              _stage = _SimStage.compareRoutes;
+                            }
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _preference == RouteStrategy.leastRisk
+                                ? const Color(0xFF263B32)
+                                : const Color(0xFFF6F4EC),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: _preference == RouteStrategy.leastRisk
+                                  ? const Color(0xFF263B32)
+                                  : RokkhaColors.border,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.verified_user_outlined,
+                                size: 15,
+                                color: _preference == RouteStrategy.leastRisk
+                                    ? Colors.white
+                                    : RokkhaColors.ink,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Least Risk Level',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: _preference == RouteStrategy.leastRisk
+                                      ? Colors.white
+                                      : RokkhaColors.ink,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
 
-          // Main Content: Stage 1 Situation OR Interactive Map + Bottom Panel
+          // Main Content: Interactive Map + Bottom Panel
           Expanded(
-            child: _stage == _SimStage.situation
-                ? _buildStage1Situation(s)
-                : Stack(
-                    children: [
-                      // Full-focus GIS Map
-                      _buildFloodMap(s, active),
+            child: Stack(
+              children: [
+                // Full-focus GIS Map
+                _buildFloodMap(s, active),
 
-                      // Compact Top-Left Map Legend
-                      Positioned(
-                        left: 10,
-                        top: 10,
-                        child: _MapLegend(
-                          showRoutes: _stage == _SimStage.compareRoutes ||
-                              _stage == _SimStage.playback,
-                        ),
-                      ),
-
-                      // Bottom Stage Panel
-                      Positioned(
-                        left: 10,
-                        right: 10,
-                        bottom: 10 + MediaQuery.of(context).padding.bottom,
-                        child: _buildBottomStagePanel(s, active),
-                      ),
-                    ],
+                // Compact Top-Left Map Legend
+                Positioned(
+                  left: 10,
+                  top: 10,
+                  child: _MapLegend(
+                    showRoutes: _stage == _SimStage.compareRoutes ||
+                        _stage == _SimStage.playback,
                   ),
+                ),
+
+                // Bottom Stage Panel
+                Positioned(
+                  left: 10,
+                  right: 10,
+                  bottom: 10 + MediaQuery.of(context).padding.bottom,
+                  child: _buildBottomStagePanel(s, active),
+                ),
+              ],
+            ),
           ),
         ],
       ),
-    );
-  }
-
-  String _stageLabel() {
-    switch (_stage) {
-      case _SimStage.situation:
-        return 'STAGE 1 • EMERGENCY SITUATION';
-      case _SimStage.mapSelect:
-        return 'STAGE 2–3 • SELECT SHELTER';
-      case _SimStage.compareRoutes:
-        return 'STAGE 4–5 • COMPARE A vs B';
-      case _SimStage.playback:
-        return 'STAGE 6 • EVACUATION (${(_progress * 100).round()}%)';
-      case _SimStage.completed:
-        return 'EVACUATION COMPLETED';
-    }
-  }
-
-  Widget _buildStage1Situation(HistoricalFloodScenario s) {
-    final blockedCount =
-        s.hazards.where((h) => h.type == HazardRoadType.blocked).length;
-    final affectedCount = s.hazards.length;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
-      children: [
-        // Hero Flood Scene Banner
-        ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: SizedBox(
-            height: 160,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image.asset(
-                  'assets/images/onboarding_wave_banner.jpeg',
-                  fit: BoxFit.cover,
-                ),
-                Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [Color(0xD9263B32), Color(0x22263B32)],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 14,
-                  right: 14,
-                  bottom: 14,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: RokkhaColors.dangerAccent,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          s.severityLabel,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${s.dateLabel} — ${s.locationLabel}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // Emergency Summary Card
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: RokkhaColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: RokkhaColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.home_outlined,
-                      size: 18, color: RokkhaColors.dangerAccent),
-                  SizedBox(width: 6),
-                  Text(
-                    'RESIDENT TRAPPED IN FLOODED HOUSE',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      color: RokkhaColors.dangerAccent,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                s.summary,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  height: 1.45,
-                  color: RokkhaColors.ink,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  _StatBox(
-                    label: 'Nearby Shelters',
-                    value: '${s.shelters.length}',
-                    color: const Color(0xFF263B32),
-                  ),
-                  const SizedBox(width: 8),
-                  _StatBox(
-                    label: 'Affected Roads',
-                    value: '$affectedCount',
-                    color: const Color(0xFFC69A50),
-                  ),
-                  const SizedBox(width: 8),
-                  _StatBox(
-                    label: 'Blocked Roads',
-                    value: '$blockedCount',
-                    color: RokkhaColors.dangerAccent,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // Historical Context vs Simulated Data Distinction
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: const Color(0xFFEDEBE2),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: RokkhaColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Verified Historical Context vs. Simulated Data',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF263B32),
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                '• Verified Context: June 2022 Sunamganj/Sylhet severe flash floods (UN, BDRCS, UNOSAT, New Age).\n'
-                '• Simulated Demo Data: House coordinates, shelter occupancy, water depths, road closures, and travel times.',
-                style: TextStyle(fontSize: 11.5, height: 1.4),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: s.historicalSources
-                    .map(
-                      (src) => InkWell(
-                        onTap: () async {
-                          final uri = Uri.parse(src.url);
-                          if (await canLaunchUrl(uri)) {
-                            await launchUrl(uri,
-                                mode: LaunchMode.externalApplication);
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: RokkhaColors.surface,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: RokkhaColors.border),
-                          ),
-                          child: Text(
-                            '${src.org} ↗',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF263B32),
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                    .toList(),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        SizedBox(
-          height: 50,
-          child: ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF263B32),
-              foregroundColor: Colors.white,
-              shape: const StadiumBorder(),
-            ),
-            onPressed: () {
-              setState(() => _stage = _SimStage.mapSelect);
-            },
-            icon: const Icon(Icons.directions_run_rounded),
-            label: const Text(
-              'Start Evacuation →',
-              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
-            ),
-          ),
-        ),
-      ],
     );
   }
 
@@ -1344,54 +1215,6 @@ class _MiniToggle extends StatelessWidget {
                 fontSize: 10.5,
                 fontWeight: FontWeight.w700,
                 color: active ? Colors.white : const Color(0xFF263B32),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StatBox extends StatelessWidget {
-  const _StatBox({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        decoration: BoxDecoration(
-          color: RokkhaColors.page,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: RokkhaColors.border),
-        ),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-                color: color,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                color: RokkhaColors.muted,
               ),
             ),
           ],
