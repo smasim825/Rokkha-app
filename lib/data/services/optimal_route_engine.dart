@@ -561,16 +561,23 @@ class OptimalRouteEngine {
       );
     }
 
-    // Deduplicate routes by distance+point count and assign realistic flood/road
-    // profiles (shortest route typically has higher flood exposure; longer
-    // bypasses have lower risk) so user conditions filter 0..4 real routes.
+    // Deduplicate routes, filter out absurd detours / U-turn spurs from lateral
+    // via-points, and assign realistic flood/road profiles so user conditions
+    // filter 0..6 real routes cleanly.
     rawRoutes.sort((a, b) => a.km.compareTo(b.km));
+    final shortestKm = rawRoutes.isNotEmpty ? rawRoutes.first.km : 0.0;
     final distinct = <({
       double km,
       int minutes,
       List<({double lat, double lng})> points,
     })>[];
     for (final r in rawRoutes) {
+      if (shortestKm > 0 && r.km > shortestKm * 2.1 && distinct.isNotEmpty) {
+        continue;
+      }
+      if (_hasUTurnSpike(r.points) && distinct.isNotEmpty) {
+        continue;
+      }
       final isDup = distinct.any(
         (d) => (d.km - r.km).abs() < 0.08 && (d.points.length - r.points.length).abs() <= 2,
       );
@@ -641,6 +648,22 @@ class OptimalRouteEngine {
     });
 
     return evaluated.take(maxRoutes).toList();
+  }
+
+  static bool _hasUTurnSpike(List<({double lat, double lng})> pts) {
+    for (var i = 1; i < pts.length - 1; i++) {
+      final dx1 = pts[i].lng - pts[i - 1].lng;
+      final dy1 = pts[i].lat - pts[i - 1].lat;
+      final dx2 = pts[i + 1].lng - pts[i].lng;
+      final dy2 = pts[i + 1].lat - pts[i].lat;
+      final l1 = math.sqrt(dx1 * dx1 + dy1 * dy1);
+      final l2 = math.sqrt(dx2 * dx2 + dy2 * dy2);
+      if (l1 > 0.0003 && l2 > 0.0003) {
+        final dot = (dx1 * dx2 + dy1 * dy2) / (l1 * l2);
+        if (dot < -0.92) return true;
+      }
+    }
+    return false;
   }
 
   static double _haversineKm(

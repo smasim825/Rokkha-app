@@ -560,10 +560,48 @@ class _BestRouteTabState extends State<_BestRouteTab> {
           )
           .toList();
     }
-    // 8 nearby shelters around current origin (or simulated rural flood area)
+    // In 2022 Sunamganj Simulation, use real road-connected town shelters
+    // on the main Sunamganj Town road network so OSRM routes follow real roads
+    // cleanly without crossing unbridged river points.
+    final bn = widget.isBn;
+    if (_simulatingRural) {
+      return [
+        _ShelterPin(
+          id: 'sim_1',
+          name: bn ? 'সুনামগঞ্জ সরকারি কলেজ আশ্রয়' : 'Sunamganj Govt. College Shelter',
+          lat: 25.0666,
+          lng: 91.4046,
+        ),
+        _ShelterPin(
+          id: 'sim_2',
+          name: bn ? 'সুনামগঞ্জ স্টেডিয়াম আশ্রয়কেন্দ্র' : 'Sunamganj Stadium Shelter',
+          lat: 25.0616,
+          lng: 91.4018,
+        ),
+        _ShelterPin(
+          id: 'sim_3',
+          name: bn ? 'মল্লিকপুর উচ্চ বিদ্যালয় আশ্রয়' : 'Mallikpur High School Shelter',
+          lat: 25.0592,
+          lng: 91.3878,
+        ),
+        _ShelterPin(
+          id: 'sim_4',
+          name: bn ? 'সুনামগঞ্জ সদর হাসপাতাল আশ্রয়' : 'Sadar Hospital Relief Hub',
+          lat: 25.0694,
+          lng: 91.3992,
+        ),
+        _ShelterPin(
+          id: 'sim_5',
+          name: bn ? 'কাজির পয়েন্ট কমিউনিটি কেন্দ্র' : 'Kazir Point Community Hall',
+          lat: 25.0686,
+          lng: 91.4024,
+        ),
+      ];
+    }
+
+    // 8 nearby shelters around current origin
     final lat = _activeLat;
     final lng = _activeLng;
-    final bn = widget.isBn;
     return [
       _ShelterPin(
         id: 'local_1',
@@ -907,8 +945,8 @@ class _BestRouteTabState extends State<_BestRouteTab> {
                                   .map((p) => LatLng(p.lat, p.lng))
                                   .toList(),
                               color: _strategy == RouteStrategy.leastRisk
-                                  ? RokkhaColors.brand
-                                  : const Color(0xFF0284C7),
+                                  ? const Color(0xFF27966B)
+                                  : const Color(0xFFD49A36),
                               strokeWidth: 5.5,
                             ),
                         ],
@@ -1142,8 +1180,8 @@ class _BestRouteTabState extends State<_BestRouteTab> {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: _strategy == RouteStrategy.leastRisk
-                    ? RokkhaColors.brand
-                    : const Color(0xFF0284C7),
+                    ? const Color(0xFF27966B)
+                    : const Color(0xFFD49A36),
                 width: 1.5,
               ),
             ),
@@ -1157,8 +1195,8 @@ class _BestRouteTabState extends State<_BestRouteTab> {
                           ? Icons.verified_user_rounded
                           : Icons.directions_rounded,
                       color: _strategy == RouteStrategy.leastRisk
-                          ? RokkhaColors.brand
-                          : const Color(0xFF0284C7),
+                          ? const Color(0xFF27966B)
+                          : const Color(0xFFD49A36),
                       size: 20,
                     ),
                     const SizedBox(width: 8),
