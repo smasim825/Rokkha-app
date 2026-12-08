@@ -11,6 +11,7 @@ import '../../data/models/asset.dart';
 import '../../data/services/optimal_route_engine.dart';
 import '../../state/app_state.dart';
 import '../widgets/common_widgets.dart';
+import 'flood_simulation_screen.dart';
 
 class AidScreen extends StatefulWidget {
   const AidScreen({super.key});
@@ -668,16 +669,6 @@ class _BestRouteTabState extends State<_BestRouteTab> {
     _mapController.move(LatLng(midLat, midLng), 13.4);
   }
 
-  void _toggleRuralSimulation() {
-    setState(() {
-      _simulatingRural = !_simulatingRural;
-      _selectedShelterId = null;
-      _routes = const [];
-      _selectedRouteIdx = 0;
-    });
-    _mapController.move(LatLng(_activeLat, _activeLng), 12.8);
-  }
-
   @override
   Widget build(BuildContext context) {
     final isBn = widget.isBn;
@@ -776,12 +767,18 @@ class _BestRouteTabState extends State<_BestRouteTab> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                       ),
-                      onPressed: _toggleRuralSimulation,
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const FloodSimulationScreen(),
+                          ),
+                        );
+                      },
                       icon: const Icon(Icons.flood_outlined, size: 14),
                       label: Text(
-                        _simulatingRural
-                            ? (isBn ? 'সিমুলেশন বন্ধ' : 'Exit Simulation')
-                            : (isBn ? 'গ্রামীণ বন্যা সিমুলেট' : 'Simulate Flood Area'),
+                        isBn
+                            ? '২০২২ বন্যা সিমুলেশন'
+                            : '2022 Flood Simulation',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

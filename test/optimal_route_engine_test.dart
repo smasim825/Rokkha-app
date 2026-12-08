@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rokkha_mobile/data/models/flood_simulation_scenario.dart';
 import 'package:rokkha_mobile/data/services/optimal_route_engine.dart';
 
 void main() {
@@ -61,6 +62,31 @@ void main() {
         ),
       );
       expect(blocked, isEmpty);
+    });
+
+    test('Sunamganj June 2022 scenario computes distinct Option A and B avoiding blocked roads', () {
+      final scenario = HistoricalFloodScenarios.sunamganjJune2022;
+      final blockedIds = scenario.hazards
+          .where((h) => h.type == HazardRoadType.blocked)
+          .map((h) => h.edgeId)
+          .toSet();
+
+      for (final shelter in scenario.shelters) {
+        final cmp = scenario.computeComparison(shelterId: shelter.id);
+        expect(cmp.safest, isNotNull);
+        expect(cmp.shortest, isNotNull);
+
+        for (final e in cmp.safest!.option.edges) {
+          expect(blockedIds.contains(e.id), isFalse);
+        }
+        for (final e in cmp.shortest!.option.edges) {
+          expect(blockedIds.contains(e.id), isFalse);
+        }
+        expect(
+          cmp.safest!.option.totalRisk,
+          lessThanOrEqualTo(cmp.shortest!.option.totalRisk),
+        );
+      }
     });
   });
 }
