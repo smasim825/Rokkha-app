@@ -11,7 +11,6 @@ import '../../data/models/asset.dart';
 import '../../data/services/optimal_route_engine.dart';
 import '../../state/app_state.dart';
 import '../widgets/common_widgets.dart';
-import 'flood_simulation_screen.dart';
 
 class AidScreen extends StatefulWidget {
   const AidScreen({super.key});
@@ -543,8 +542,8 @@ class _BestRouteTabState extends State<_BestRouteTab> {
   double get _activeLng => _simulatingRural ? _ruralFloodLng : widget.originLng;
   String get _activeOriginLabel => _simulatingRural
       ? (widget.isBn
-          ? 'সুনামগঞ্জ হাওর (গ্রামীণ বন্যা এলাকা)'
-          : 'Sim: Sunamganj Rural Flood Area')
+          ? 'সিমুলেশন: ১৯ জুন ২০২২ • সুনামগঞ্জ'
+          : 'SIMULATION • June 19, 2022 Sunamganj')
       : widget.originLabel;
 
   List<_ShelterPin> get _shelters {
@@ -711,6 +710,29 @@ class _BestRouteTabState extends State<_BestRouteTab> {
                   ),
                 ],
               ),
+              if (_simulatingRural) ...[
+                const SizedBox(height: 6),
+                Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: RokkhaColors.warningSoft,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: RokkhaColors.amber),
+                  ),
+                  child: Text(
+                    isBn
+                        ? 'সিমুলেশন মোড: ১৯ জুন ২০২২ সুনামগঞ্জ বন্যা পরিস্থিতি'
+                        : 'SIMULATION: June 19, 2022 Sunamganj Flood Scenario',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: RokkhaColors.warning,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 6),
               Row(
                 children: [
@@ -768,17 +790,24 @@ class _BestRouteTabState extends State<_BestRouteTab> {
                         ),
                       ),
                       onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const FloodSimulationScreen(),
-                          ),
+                        setState(() {
+                          _simulatingRural = !_simulatingRural;
+                          _selectedShelterId = null;
+                          _selectedRouteIdx = 0;
+                          _routes = const [];
+                        });
+                        _mapController.move(
+                          LatLng(_activeLat, _activeLng),
+                          13.0,
                         );
                       },
                       icon: const Icon(Icons.flood_outlined, size: 14),
                       label: Text(
-                        isBn
-                            ? '২০২২ বন্যা সিমুলেশন'
-                            : '2022 Flood Simulation',
+                        _simulatingRural
+                            ? (isBn ? 'সিমুলেশন বন্ধ' : 'Exit Simulation')
+                            : (isBn
+                                ? '২০২২ বন্যা সিমুলেশন'
+                                : '2022 Flood Simulation'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
