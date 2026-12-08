@@ -758,7 +758,7 @@ class _BestRouteTabState extends State<_BestRouteTab> {
                   children: [
                     TileLayer(
                       urlTemplate:
-                          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+                          'https://mt1.google.com/vt/lyrs=m&hl=${isBn ? "bn" : "en"}&x={x}&y={y}&z={z}',
                       userAgentPackageName: 'com.rokkha.rokkha_mobile',
                       maxZoom: 18,
                     ),

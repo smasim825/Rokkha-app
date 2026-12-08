@@ -286,12 +286,12 @@ class _MapScreenState extends State<MapScreen> {
               onTap: _handleMapTap,
             ),
             children: [
-              // Clean no-labels base layer (ArcGIS World Light Gray Base, no API key required)
+              // Google Maps-style road & label tiles (English / Bangla)
               TileLayer(
                 urlTemplate:
-                    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+                    'https://mt1.google.com/vt/lyrs=m&hl=${isBn ? "bn" : "en"}&x={x}&y={y}&z={z}',
                 userAgentPackageName: 'com.rokkha.rokkha_mobile',
-                maxZoom: 16,
+                maxZoom: 18,
               ),
 
               // Mask out everything outside Bangladesh borders
