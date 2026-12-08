@@ -1,0 +1,18 @@
+Sunamganj June 2022 Severe Flash Flood — Verified Historical Sources
+====================================================================
+
+1. UN Bangladesh — Severe Flash Floods Situation Update #1 (19 June 2022)
+   https://bangladesh.un.org/en/186873-severe-flash-floods-situation-update-1-19-june-2022
+
+2. Bangladesh Red Crescent Society (BDRCS) — Flash Flood SitRep #3 (18 June 2022)
+   https://bdrcs.org/wp-content/uploads/2022/06/20220618Flash-Flood_SitRep-3_BDRCS.pdf
+
+3. UNOSAT — Satellite Flood Assessment FL20220525BGD (24 June 2022)
+   https://unosat.org/static/unosat_filesystem/3306/UNOSAT_Assessment_Report_FL20220525BGD_Bangladesh_24062022.pdf
+
+4. New Age Bangladesh — Sunamganj Road Network Damage Reporting
+   https://www.newagebd.net/article/175055/article/35972
+
+Note:
+- These sources ground the historical context of the June 19, 2022 Sunamganj flash flood.
+- Simulated road conditions, shelter coordinates/capacity, water depths, and route travel times in the app are for demonstration purposes, not live historical navigation records.
