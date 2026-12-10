@@ -32,18 +32,18 @@ class AuthService {
         String password,
       })> demoAccounts = [
     (
-      id: 'user_rahim',
-      name: 'Rahim Ahmed',
-      email: 'rahim@rokkha.app',
+      id: 'user_asim',
+      name: 'Asim',
+      email: 'asim@gmail.com',
       phone: '+8801711000001',
-      password: 'Rokkha@2026',
+      password: '123456',
     ),
     (
-      id: 'user_karim',
-      name: 'Karim Hasan',
-      email: 'karim@rokkha.app',
+      id: 'user_sami',
+      name: 'Sami',
+      email: 'sami@gmail.com',
       phone: '+8801711000002',
-      password: 'Rokkha@2026',
+      password: '123456',
     ),
   ];
 
