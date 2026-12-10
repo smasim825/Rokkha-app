@@ -107,7 +107,7 @@ class PrivacyPolicyPage extends StatelessWidget {
           _PolicySection(
             title: '5. Data Storage & Sharing',
             body:
-                'Account profiles, family memberships, and SOS records are stored in our MongoDB backend. Authentication may also use Supabase Auth, and real-time chat uses Stream Chat. We do not sell your personal data to advertisers. [Owner confirmation needed for final production data-hosting region and retention schedule.]',
+                'Account profiles, family memberships, and SOS records are stored securely for emergency coordination, and real-time chat uses Stream Chat. We do not sell your personal data to advertisers. [Owner confirmation needed for final production data-hosting region and retention schedule.]',
           ),
           _PolicySection(
             title: '6. Retention & Deletion',

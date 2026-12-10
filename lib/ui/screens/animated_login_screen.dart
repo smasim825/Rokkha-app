@@ -5,8 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/rokkha_theme.dart';
 import '../../data/services/api_client.dart';
+import '../../data/services/auth_service.dart';
 import '../../state/app_state.dart';
-import '../widgets/google_logo_icon.dart';
 
 enum _StartupPhase { splash, onboarding, login, done }
 
@@ -229,44 +229,6 @@ class _StartupSplashAndLoginOverlayState
     }
   }
 
-  Future<void> _signInWithGoogle() async {
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
-    final state = context.read<AppState>();
-    try {
-      await state.signInWithGoogle();
-      if (!mounted) return;
-      final phone = state.currentUser?.phone ?? '';
-      if (phone.trim().isEmpty) {
-        setState(() {
-          _submitting = false;
-          _needsPhoneCompletion = true;
-        });
-      } else {
-        setState(() {
-          _submitting = false;
-          _phase = _StartupPhase.done;
-        });
-      }
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.message;
-          _submitting = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.toString();
-          _submitting = false;
-        });
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -304,7 +266,6 @@ class _StartupSplashAndLoginOverlayState
       }),
       onToggleObscure: () => setState(() => _obscure = !_obscure),
       onSubmit: _submit,
-      onGoogleSignIn: _signInWithGoogle,
       onSkip: () => setState(() => _phase = _StartupPhase.done),
     );
   }
@@ -658,7 +619,6 @@ class _AnimatedCurvedLoginView extends StatefulWidget {
     required this.onToggleMode,
     required this.onToggleObscure,
     required this.onSubmit,
-    required this.onGoogleSignIn,
     required this.onSkip,
   });
 
@@ -675,7 +635,6 @@ class _AnimatedCurvedLoginView extends StatefulWidget {
   final VoidCallback onToggleMode;
   final VoidCallback onToggleObscure;
   final VoidCallback onSubmit;
-  final VoidCallback onGoogleSignIn;
   final VoidCallback onSkip;
 
   @override
@@ -1022,50 +981,60 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                                 ),
                         ),
                       ),
-                      if (!widget.needsPhoneCompletion) ...[
+                      if (!widget.needsPhoneCompletion && !widget.isRegister) ...[
                         const SizedBox(height: 12),
+                        Text(
+                          isBn
+                              ? 'ডেমো অ্যাকাউন্ট (পরিবার গ্রুপ ও চ্যাট পরীক্ষার জন্য):'
+                              : 'Quick Email Accounts (for Family Group & Chat):',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: RokkhaColors.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
                         Row(
                           children: [
-                            const Expanded(child: Divider()),
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 12),
-                              child: Text(
-                                isBn ? 'অথবা' : 'OR',
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: RokkhaColors.muted,
+                            for (var i = 0;
+                                i < AuthService.demoAccounts.length;
+                                i++) ...[
+                              if (i > 0) const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    backgroundColor: Colors.white,
+                                    foregroundColor: RokkhaColors.forestDeep,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 8),
+                                    side: const BorderSide(
+                                        color: RokkhaColors.border),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  onPressed: widget.submitting
+                                      ? null
+                                      : () {
+                                          final acc =
+                                              AuthService.demoAccounts[i];
+                                          widget.emailCtrl.text = acc.email;
+                                          widget.passCtrl.text = acc.password;
+                                        },
+                                  child: Text(
+                                    AuthService.demoAccounts[i].email,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                            const Expanded(child: Divider()),
+                            ],
                           ],
-                        ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          height: 44,
-                          child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: RokkhaColors.forestDeep,
-                              side: const BorderSide(color: RokkhaColors.border),
-                              shape: const StadiumBorder(),
-                            ),
-                            onPressed: widget.submitting
-                                ? null
-                                : widget.onGoogleSignIn,
-                            icon: const GoogleLogoIcon(size: 18),
-                            label: Text(
-                              isBn
-                                  ? 'Google দিয়ে চালিয়ে যান'
-                                  : 'Continue with Google',
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
                         ),
                       ],
                       const SizedBox(height: 16),

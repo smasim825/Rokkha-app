@@ -6,9 +6,9 @@ import 'package:stream_chat_flutter/stream_chat_flutter.dart';
 import '../../core/theme/rokkha_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/services/api_client.dart';
+import '../../data/services/auth_service.dart';
 import '../../state/app_state.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/google_logo_icon.dart';
 import 'emergency_safety_settings_pages.dart';
 import 'legal_and_permissions_pages.dart';
 
@@ -70,37 +70,6 @@ class _AccountScreenState extends State<AccountScreen> {
       if (mounted) {
         setState(() => _submitting = false);
       }
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.message;
-          _submitting = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.toString();
-          _submitting = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _signInWithGoogle() async {
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
-    final state = context.read<AppState>();
-    try {
-      await state.signInWithGoogle();
-      if (!mounted) return;
-      final phone = state.currentUser?.phone ?? '';
-      setState(() {
-        _submitting = false;
-        _needsPhoneCompletion = phone.trim().isEmpty;
-      });
     } on ApiException catch (e) {
       if (mounted) {
         setState(() {
@@ -283,14 +252,45 @@ class _AccountScreenState extends State<AccountScreen> {
                           : (isBn ? 'সাইন ইন করুন' : 'Sign In'),
                     ),
             ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _submitting ? null : _signInWithGoogle,
-              icon: const GoogleLogoIcon(size: 20),
-              label: Text(
-                isBn ? 'Google দিয়ে চালিয়ে যান' : 'Continue with Google',
+            if (!_isRegister) ...[
+              const SizedBox(height: 12),
+              Text(
+                isBn
+                    ? 'ডেমো অ্যাকাউন্ট (পরিবার গ্রুপের জন্য):'
+                    : 'Quick Email Accounts (for Family Group):',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: RokkhaColors.muted,
+                ),
               ),
-            ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  for (var i = 0; i < AuthService.demoAccounts.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _submitting
+                            ? null
+                            : () {
+                                final acc = AuthService.demoAccounts[i];
+                                _emailCtrl.text = acc.email;
+                                _passCtrl.text = acc.password;
+                              },
+                        child: Text(
+                          AuthService.demoAccounts[i].email,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
           ],
         ),
       ),

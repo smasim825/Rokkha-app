@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -9,10 +10,12 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:record/record.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stream_chat_flutter/stream_chat_flutter.dart';
 
 import '../../core/theme/rokkha_theme.dart';
 import '../../data/models/family_chat.dart';
+import '../../data/services/auth_service.dart';
 import '../../state/app_state.dart';
 import '../widgets/sos_banner.dart';
 import 'group_settings_screen.dart';
@@ -40,6 +43,8 @@ class ChatChannelScreen extends StatefulWidget {
 class _ChatChannelScreenState extends State<ChatChannelScreen> {
   Channel? _channel;
   bool _isWatching = true;
+  bool _localMode = false;
+  List<Map<String, dynamic>> _localMessages = [];
   String? _error;
 
   final TextEditingController _msgCtrl = TextEditingController();
@@ -78,8 +83,56 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
     super.dispose();
   }
 
+  String get _localMsgsKey => 'rokkha_local_chat_msgs_${widget.channelId}';
+
+  Future<void> _loadLocalMessages() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_localMsgsKey);
+    if (raw == null || raw.isEmpty) {
+      _localMessages = [];
+      return;
+    }
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      _localMessages =
+          list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (_) {
+      _localMessages = [];
+    }
+  }
+
+  Future<void> _sendLocalMessage() async {
+    final text = _msgCtrl.text.trim();
+    if (text.isEmpty) return;
+    final state = context.read<AppState>();
+    final user = state.currentUser;
+    if (user == null) return;
+    _msgCtrl.clear();
+    final msg = <String, dynamic>{
+      'id': 'm_${DateTime.now().millisecondsSinceEpoch}',
+      'user_id': user.id,
+      'user_name': user.name,
+      'text': text,
+      'created_at': DateTime.now().toIso8601String(),
+    };
+    setState(() => _localMessages.add(msg));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_localMsgsKey, jsonEncode(_localMessages));
+  }
+
   Future<void> _initChannel() async {
     final state = context.read<AppState>();
+    final token = await state.auth.getToken();
+    if (AuthService.isLocalToken(token)) {
+      await _loadLocalMessages();
+      if (mounted) {
+        setState(() {
+          _localMode = true;
+          _isWatching = false;
+        });
+      }
+      return;
+    }
     try {
       if (!state.streamChat.isConnected) {
         final payload = await state.familyChat.getChatToken();
@@ -90,10 +143,13 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
         widget.channelId,
       );
       if (ch == null) {
-        setState(() {
-          _error = 'Stream Chat client is not initialized.';
-          _isWatching = false;
-        });
+        await _loadLocalMessages();
+        if (mounted) {
+          setState(() {
+            _localMode = true;
+            _isWatching = false;
+          });
+        }
         return;
       }
       await ch.watch();
@@ -105,10 +161,11 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
           _isWatching = false;
         });
       }
-    } catch (e) {
+    } catch (_) {
+      await _loadLocalMessages();
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _localMode = true;
           _isWatching = false;
         });
       }
@@ -716,11 +773,148 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
     );
   }
 
+  Widget _buildLocalChatBody(AppState appState) {
+    final myId = appState.currentUser?.id;
+    final inviteCode = widget.group?.inviteCode ?? '';
+    return Column(
+      children: [
+        if (inviteCode.isNotEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            color: RokkhaColors.brandSoft,
+            child: Row(
+              children: [
+                const Icon(Icons.group_outlined,
+                    size: 16, color: RokkhaColors.forestDeep),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Invite Code: $inviteCode • ${widget.group?.members.length ?? 1} member(s)',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: RokkhaColors.forestDeep,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        Expanded(
+          child: _localMessages.isEmpty
+              ? Center(
+                  child: Text(
+                    appState.isBn
+                        ? 'পরিবারের সদস্যদের সাথে চ্যাট শুরু করুন।'
+                        : 'Say hello to your family group!',
+                    style: const TextStyle(color: RokkhaColors.muted),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(14),
+                  itemCount: _localMessages.length,
+                  itemBuilder: (context, i) {
+                    final m = _localMessages[i];
+                    final isMe = m['user_id'] == myId;
+                    return Align(
+                      alignment:
+                          isMe ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        constraints: const BoxConstraints(maxWidth: 280),
+                        decoration: BoxDecoration(
+                          color: isMe
+                              ? RokkhaColors.forestDeep
+                              : RokkhaColors.surface,
+                          borderRadius: BorderRadius.circular(14),
+                          border: isMe
+                              ? null
+                              : Border.all(color: RokkhaColors.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (!isMe)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 2),
+                                child: Text(
+                                  m['user_name'] as String? ?? 'Member',
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: RokkhaColors.brand,
+                                  ),
+                                ),
+                              ),
+                            Text(
+                              m['text'] as String? ?? '',
+                              style: TextStyle(
+                                color: isMe ? Colors.white : RokkhaColors.ink,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        SafeArea(
+          top: false,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            decoration: const BoxDecoration(
+              color: RokkhaColors.surface,
+              border: Border(top: BorderSide(color: RokkhaColors.border)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _msgCtrl,
+                    decoration: InputDecoration(
+                      hintText: appState.isBn
+                          ? 'বার্তা লিখুন...'
+                          : 'Type a message...',
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                    ),
+                    onSubmitted: (_) => _sendLocalMessage(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                CircleAvatar(
+                  backgroundColor: RokkhaColors.forestDeep,
+                  child: IconButton(
+                    icon: const Icon(Icons.send_rounded,
+                        color: Colors.white, size: 18),
+                    onPressed: _sendLocalMessage,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildChatBody(StreamChatClient? streamClient, AppState appState) {
     if (_isWatching) {
       return const Center(
         child: CircularProgressIndicator(color: RokkhaColors.forest),
       );
+    }
+    if (_localMode) {
+      return _buildLocalChatBody(appState);
     }
     if (_error != null || streamClient == null || _channel == null) {
       return Center(

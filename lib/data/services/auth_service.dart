@@ -1,8 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/auth.dart';
 import 'api_client.dart';
@@ -18,6 +18,42 @@ class AuthService {
   final FlutterSecureStorage _storage;
 
   static const _tokenKey = 'rokkha_jwt_token';
+  static const _localAccountsKey = 'rokkha_local_accounts_v1';
+  static const localTokenPrefix = 'local_jwt_';
+
+  /// Two built-in email accounts for instant login, creating a family group,
+  /// and joining that group from a second account without external dependencies.
+  static const List<
+      ({
+        String id,
+        String name,
+        String email,
+        String phone,
+        String password,
+      })> demoAccounts = [
+    (
+      id: 'user_rahim',
+      name: 'Rahim Ahmed',
+      email: 'rahim@rokkha.app',
+      phone: '+8801711000001',
+      password: 'Rokkha@2026',
+    ),
+    (
+      id: 'user_karim',
+      name: 'Karim Hasan',
+      email: 'karim@rokkha.app',
+      phone: '+8801711000002',
+      password: 'Rokkha@2026',
+    ),
+  ];
+
+  static bool isLocalToken(String? token) =>
+      token != null && token.startsWith(localTokenPrefix);
+
+  static String? localUserIdFromToken(String? token) {
+    if (!isLocalToken(token)) return null;
+    return token!.substring(localTokenPrefix.length);
+  }
 
   Future<String?> getToken() => _storage.read(key: _tokenKey);
 
@@ -41,43 +77,92 @@ class AuthService {
     return AccountUser.fromJson(res['user'] as Map<String, dynamic>);
   }
 
-  Future<AccountUser> exchangeSupabaseSession(
-    String accessToken, {
-    String? phone,
-    String? name,
-  }) async {
-    final res = await _client.postJson(
-      '/auth/supabase',
-      body: {
-        'access_token': accessToken,
-        if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
-        if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
-      },
-    ) as Map<String, dynamic>;
-    return _saveSessionResponse(res);
+  Future<List<Map<String, dynamic>>> _loadStoredAccounts() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_localAccountsKey);
+    final List<Map<String, dynamic>> accounts = [
+      for (final d in demoAccounts)
+        {
+          'id': d.id,
+          'name': d.name,
+          'email': d.email,
+          'phone': d.phone,
+          'password': d.password,
+          'role': 'user',
+          'phone_verified': true,
+          'created_at': '2026-01-01T00:00:00Z',
+        },
+    ];
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw) as List<dynamic>;
+        for (final item in decoded) {
+          final m = Map<String, dynamic>.from(item as Map);
+          final email = (m['email'] as String? ?? '').toLowerCase();
+          if (email.isNotEmpty &&
+              !accounts.any((a) => (a['email'] as String).toLowerCase() == email)) {
+            accounts.add(m);
+          }
+        }
+      } catch (_) {}
+    }
+    return accounts;
+  }
+
+  Future<AccountUser?> findLocalAccountByEmail(String email) async {
+    final cleaned = email.trim().toLowerCase();
+    final accounts = await _loadStoredAccounts();
+    for (final a in accounts) {
+      if ((a['email'] as String? ?? '').toLowerCase() == cleaned) {
+        return AccountUser.fromJson(a);
+      }
+    }
+    return null;
+  }
+
+  Future<AccountUser?> findLocalAccountById(String id) async {
+    final accounts = await _loadStoredAccounts();
+    for (final a in accounts) {
+      if (a['id'] == id) {
+        return AccountUser.fromJson(a);
+      }
+    }
+    return null;
   }
 
   Future<AccountUser> login(String identifier, String password) async {
     final cleaned = identifier.trim();
+    // Check built-in/local accounts first if it matches one, or fall back to
+    // local accounts when the backend is unavailable.
+    final accounts = await _loadStoredAccounts();
+    Map<String, dynamic>? localMatch;
+    for (final a in accounts) {
+      final email = (a['email'] as String? ?? '').toLowerCase();
+      final phone = (a['phone'] as String? ?? '');
+      if (email == cleaned.toLowerCase() || phone == cleaned) {
+        localMatch = a;
+        break;
+      }
+    }
+    if (localMatch != null && localMatch['password'] == password) {
+      final user = AccountUser.fromJson(localMatch);
+      await _saveToken('$localTokenPrefix${user.id}');
+      return user;
+    }
+
     try {
       final res = await _client.postJson(
         '/auth/login',
         body: {'email': cleaned, 'password': password},
       ) as Map<String, dynamic>;
       return await _saveSessionResponse(res);
-    } on ApiException catch (e) {
-      if (e.statusCode != 401 || !cleaned.contains('@')) rethrow;
-      // Fallback: verify against Supabase Auth if user signed up in Supabase.
-      try {
-        final sbRes = await Supabase.instance.client.auth.signInWithPassword(
-          email: cleaned,
-          password: password,
+    } on ApiException {
+      if (localMatch != null) {
+        throw const ApiException(
+          statusCode: 401,
+          message: 'Incorrect email or password.',
         );
-        final accessToken = sbRes.session?.accessToken;
-        if (accessToken != null && accessToken.isNotEmpty) {
-          return await exchangeSupabaseSession(accessToken);
-        }
-      } catch (_) {}
+      }
       rethrow;
     }
   }
@@ -88,76 +173,49 @@ class AuthService {
     required String phone,
     required String password,
   }) async {
-    // Try Supabase Auth first so the user is also registered in Supabase.
     try {
-      final sbRes = await Supabase.instance.client.auth.signUp(
-        email: email.trim(),
-        password: password,
-        data: {
+      final res = await _client.postJson(
+        '/auth/register',
+        body: {
           'name': name.trim(),
+          'email': email.trim(),
           'phone': phone.trim(),
+          'password': password,
         },
-      );
-      final accessToken = sbRes.session?.accessToken;
-      if (accessToken != null && accessToken.isNotEmpty) {
-        return await exchangeSupabaseSession(
-          accessToken,
-          phone: phone.trim(),
-          name: name.trim(),
+      ) as Map<String, dynamic>;
+      return await _saveSessionResponse(res);
+    } catch (_) {
+      // Save locally so registration works reliably even offline.
+      final cleanedEmail = email.trim().toLowerCase();
+      final existing = await findLocalAccountByEmail(cleanedEmail);
+      if (existing != null) {
+        throw const ApiException(
+          statusCode: 409,
+          message: 'An account with this email already exists.',
         );
       }
-    } catch (_) {
-      // Fall back to direct backend registration if Supabase is unavailable
-      // or email confirmation is enabled.
-    }
-
-    final res = await _client.postJson(
-      '/auth/register',
-      body: {
+      final id = 'user_${DateTime.now().millisecondsSinceEpoch}';
+      final record = <String, dynamic>{
+        'id': id,
         'name': name.trim(),
-        'email': email.trim(),
+        'email': cleanedEmail,
         'phone': phone.trim(),
         'password': password,
-      },
-    ) as Map<String, dynamic>;
-    return _saveSessionResponse(res);
-  }
-
-  Future<AccountUser> signInWithGoogle() async {
-    final client = Supabase.instance.client;
-    final completer = Completer<Session>();
-    late final StreamSubscription<AuthState> sub;
-
-    sub = client.auth.onAuthStateChange.listen((data) {
-      if (data.event == AuthChangeEvent.signedIn && data.session != null) {
-        if (!completer.isCompleted) {
-          completer.complete(data.session!);
-        }
-      }
-    });
-
-    try {
-      final launched = await client.auth.signInWithOAuth(
-        OAuthProvider.google,
-        redirectTo: kIsWeb ? null : 'com.rokkha.rokkhamobile://login-callback/',
-        authScreenLaunchMode: LaunchMode.inAppBrowserView,
-      );
-      if (!launched) {
-        throw const ApiException(
-          statusCode: 400,
-          message: 'Could not open Google sign-in.',
-        );
-      }
-      final session = await completer.future.timeout(
-        const Duration(minutes: 2),
-        onTimeout: () => throw const ApiException(
-          statusCode: 408,
-          message: 'Google sign-in timed out. Please try again.',
-        ),
-      );
-      return await exchangeSupabaseSession(session.accessToken);
-    } finally {
-      await sub.cancel();
+        'role': 'user',
+        'phone_verified': phone.trim().isNotEmpty,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      };
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_localAccountsKey);
+      final list = raw != null && raw.isNotEmpty
+          ? (jsonDecode(raw) as List<dynamic>)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList()
+          : <Map<String, dynamic>>[];
+      list.add(record);
+      await prefs.setString(_localAccountsKey, jsonEncode(list));
+      await _saveToken('$localTokenPrefix$id');
+      return AccountUser.fromJson(record);
     }
   }
 
@@ -171,12 +229,6 @@ class AuthService {
       token: token,
       body: {'phone': phone.trim()},
     ) as Map<String, dynamic>;
-
-    try {
-      await Supabase.instance.client.auth.updateUser(
-        UserAttributes(data: {'phone': phone.trim()}),
-      );
-    } catch (_) {}
 
     return AccountUser.fromJson(res);
   }
@@ -231,11 +283,6 @@ class AuthService {
       token: token,
       body: {'phone': phone.trim(), 'code': code.trim()},
     ) as Map<String, dynamic>;
-    try {
-      await Supabase.instance.client.auth.updateUser(
-        UserAttributes(data: {'phone': phone.trim()}),
-      );
-    } catch (_) {}
     return AccountUser.fromJson(res);
   }
 
@@ -287,15 +334,16 @@ class AuthService {
       throw const ApiException(statusCode: 401, message: 'Not signed in');
     }
     await _client.deleteJson('/auth/me', token: token);
-    try {
-      await Supabase.instance.client.auth.signOut();
-    } catch (_) {}
     await _saveToken(null);
   }
 
   Future<AccountUser?> getCurrentUser() async {
     final token = await getToken();
     if (token == null || token.isEmpty) return null;
+    final localId = localUserIdFromToken(token);
+    if (localId != null) {
+      return findLocalAccountById(localId);
+    }
     try {
       final res = await _client.getJson('/auth/me', token: token);
       if (res is Map<String, dynamic>) {
@@ -303,10 +351,7 @@ class AuthService {
       }
     } on ApiException catch (e) {
       if (e.statusCode == 401 || e.statusCode == 403) {
-        try {
-      await Supabase.instance.client.auth.signOut();
-    } catch (_) {}
-    await _saveToken(null);
+        await _saveToken(null);
       }
     } catch (_) {
       // Keep token on transient network failure.
@@ -316,14 +361,11 @@ class AuthService {
 
   Future<void> logout() async {
     final token = await getToken();
-    if (token != null && token.isNotEmpty) {
+    if (token != null && token.isNotEmpty && !isLocalToken(token)) {
       try {
         await _client.postJson('/auth/logout', token: token);
       } catch (_) {}
     }
-    try {
-      await Supabase.instance.client.auth.signOut();
-    } catch (_) {}
     await _saveToken(null);
   }
 

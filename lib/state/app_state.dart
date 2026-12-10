@@ -469,15 +469,6 @@ class AppState extends ChangeNotifier {
     await refreshFamilyAndChat();
   }
 
-  Future<void> signInWithGoogle() async {
-    _currentUser = await auth.signInWithGoogle();
-    notifyListeners();
-    if (_currentUser?.lat != null) {
-      await refreshLocationReport();
-    }
-    await refreshFamilyAndChat();
-  }
-
   Future<void> savePhone(String phone) async {
     _currentUser = await auth.savePhone(phone);
     notifyListeners();
@@ -534,14 +525,17 @@ class AppState extends ChangeNotifier {
       _invitations = results[1] as List<FamilyInvitation>;
       _activeSosList = results[2] as List<ActiveSosRecord>;
 
-      // Connect Stream Chat using server-issued token (never stores secret).
-      try {
-        final chatPayload = await familyChat.getChatToken();
-        await streamChat.connectWithPayload(chatPayload);
-        _channelPreviews =
-            await streamChat.fetchChannelPreviews(_familyGroups);
-      } catch (e) {
-        _familyError = e.toString();
+      // Connect Stream Chat using server-issued token when online with a backend JWT.
+      final token = await auth.getToken();
+      if (!AuthService.isLocalToken(token)) {
+        try {
+          final chatPayload = await familyChat.getChatToken();
+          await streamChat.connectWithPayload(chatPayload);
+          _channelPreviews =
+              await streamChat.fetchChannelPreviews(_familyGroups);
+        } catch (_) {
+          // Local fallback chat remains available without Stream Chat.
+        }
       }
     } catch (e) {
       _familyError = e.toString();
