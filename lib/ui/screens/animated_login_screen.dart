@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/rokkha_theme.dart';
 import '../../data/services/api_client.dart';
-import '../../data/services/auth_service.dart';
 import '../../state/app_state.dart';
 
 enum _StartupPhase { splash, onboarding, login, done }
@@ -981,62 +980,6 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                                 ),
                         ),
                       ),
-                      if (!widget.needsPhoneCompletion && !widget.isRegister) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          isBn
-                              ? 'ডেমো অ্যাকাউন্ট (পরিবার গ্রুপ ও চ্যাট পরীক্ষার জন্য):'
-                              : 'Quick Email Accounts (for Family Group & Chat):',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: RokkhaColors.muted,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            for (var i = 0;
-                                i < AuthService.demoAccounts.length;
-                                i++) ...[
-                              if (i > 0) const SizedBox(width: 8),
-                              Expanded(
-                                child: OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    backgroundColor: Colors.white,
-                                    foregroundColor: RokkhaColors.forestDeep,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 6, vertical: 8),
-                                    side: const BorderSide(
-                                        color: RokkhaColors.border),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  onPressed: widget.submitting
-                                      ? null
-                                      : () {
-                                          final acc =
-                                              AuthService.demoAccounts[i];
-                                          widget.emailCtrl.text = acc.email;
-                                          widget.passCtrl.text = acc.password;
-                                        },
-                                  child: Text(
-                                    AuthService.demoAccounts[i].email,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
                       const SizedBox(height: 16),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
