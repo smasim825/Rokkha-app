@@ -132,8 +132,6 @@ class AuthService {
 
   Future<AccountUser> login(String identifier, String password) async {
     final cleaned = identifier.trim();
-    // Check built-in/local accounts first if it matches one, or fall back to
-    // local accounts when the backend is unavailable.
     final accounts = await _loadStoredAccounts();
     Map<String, dynamic>? localMatch;
     for (final a in accounts) {
@@ -144,12 +142,8 @@ class AuthService {
         break;
       }
     }
-    if (localMatch != null && localMatch['password'] == password) {
-      final user = AccountUser.fromJson(localMatch);
-      await _saveToken('$localTokenPrefix${user.id}');
-      return user;
-    }
 
+    // 1. Always try the live backend first so family groups & chat sync across devices.
     try {
       final res = await _client.postJson(
         '/auth/login',
@@ -157,14 +151,33 @@ class AuthService {
       ) as Map<String, dynamic>;
       return await _saveSessionResponse(res);
     } on ApiException {
-      if (localMatch != null) {
-        throw const ApiException(
-          statusCode: 401,
-          message: 'Incorrect email or password.',
-        );
+      // If user signed in with the short local password for a built-in account,
+      // exchange for the backend session using its backend password.
+      if (localMatch != null && localMatch['password'] == password) {
+        try {
+          final res = await _client.postJson(
+            '/auth/login',
+            body: {'email': cleaned, 'password': 'Rokkha@2026'},
+          ) as Map<String, dynamic>;
+          return await _saveSessionResponse(res);
+        } catch (_) {}
+      } else {
+        rethrow;
       }
-      rethrow;
+    } catch (_) {
+      // Network/timeout fallback below.
     }
+
+    // 2. Offline fallback for local / built-in accounts.
+    if (localMatch != null && localMatch['password'] == password) {
+      final user = AccountUser.fromJson(localMatch);
+      await _saveToken('$localTokenPrefix${user.id}');
+      return user;
+    }
+    throw const ApiException(
+      statusCode: 503,
+      message: 'Unable to reach server. Please check your connection.',
+    );
   }
 
   Future<AccountUser> register({
