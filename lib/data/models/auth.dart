@@ -114,6 +114,8 @@ class AccountUser {
     this.medicalProfile,
     this.teamName,
     this.teamOrg,
+    this.teamId,
+    this.status = 'active',
     this.lng,
     this.lat,
     this.locationLabel,
@@ -135,6 +137,12 @@ class AccountUser {
   final MedicalProfile? medicalProfile;
   final String? teamName;
   final String? teamOrg;
+  final String? teamId;
+  final String status; // "active" | "pending"
+
+  bool get isRescuer => role == 'rescuer';
+  bool get isActiveRescuer =>
+      isRescuer && status == 'active' && teamId != null && teamId!.isNotEmpty;
   final double? lng;
   final double? lat;
   final String? locationLabel;
@@ -168,6 +176,8 @@ class AccountUser {
           rawMed != null ? MedicalProfile.fromJson(rawMed) : null,
       teamName: team?['name'] as String?,
       teamOrg: team?['organization'] as String?,
+      teamId: team?['id']?.toString(),
+      status: (json['status'] ?? 'active').toString(),
       lng: coords != null && coords.isNotEmpty
           ? (coords[0] as num).toDouble()
           : null,

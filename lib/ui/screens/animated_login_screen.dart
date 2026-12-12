@@ -228,6 +228,36 @@ class _StartupSplashAndLoginOverlayState
     }
   }
 
+  Future<void> _loginDemoRescuer() async {
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      await context.read<AppState>().loginDemoRescuer();
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+          _phase = _StartupPhase.done;
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _submitting = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+          _submitting = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -266,6 +296,7 @@ class _StartupSplashAndLoginOverlayState
       onToggleObscure: () => setState(() => _obscure = !_obscure),
       onSubmit: _submit,
       onSkip: () => setState(() => _phase = _StartupPhase.done),
+      onRescuerDemo: _loginDemoRescuer,
     );
   }
 
@@ -619,6 +650,7 @@ class _AnimatedCurvedLoginView extends StatefulWidget {
     required this.onToggleObscure,
     required this.onSubmit,
     required this.onSkip,
+    required this.onRescuerDemo,
   });
 
   final bool isBn;
@@ -635,6 +667,7 @@ class _AnimatedCurvedLoginView extends StatefulWidget {
   final VoidCallback onToggleObscure;
   final VoidCallback onSubmit;
   final VoidCallback onSkip;
+  final VoidCallback onRescuerDemo;
 
   @override
   State<_AnimatedCurvedLoginView> createState() =>
@@ -1026,6 +1059,32 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                             isBn
                                 ? 'অতিথি হিসেবে চালিয়ে যান (জরুরি অ্যাক্সেস) →'
                                 : 'Continue as guest (Emergency Access) →',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 42,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: RokkhaColors.forestDeep,
+                            side: const BorderSide(color: RokkhaColors.border),
+                            shape: const StadiumBorder(),
+                          ),
+                          onPressed:
+                              widget.submitting ? null : widget.onRescuerDemo,
+                          icon: const Icon(
+                            Icons.health_and_safety_outlined,
+                            size: 18,
+                          ),
+                          label: Text(
+                            isBn
+                                ? 'উদ্ধারকর্মী পোর্টাল (ডেমো লগইন)'
+                                : 'Rescue Team Portal (Demo Login)',
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 12.5,

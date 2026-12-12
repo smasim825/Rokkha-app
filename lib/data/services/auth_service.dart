@@ -180,11 +180,20 @@ class AuthService {
     );
   }
 
+  Future<AccountUser> loginDemoRescuer() async {
+    final res = await _client.postJson(
+      '/auth/demo',
+      body: const {'role': 'rescuer'},
+    ) as Map<String, dynamic>;
+    return _saveSessionResponse(res);
+  }
+
   Future<AccountUser> register({
     required String name,
     required String email,
     required String phone,
     required String password,
+    String role = 'user',
   }) async {
     try {
       final res = await _client.postJson(
@@ -194,6 +203,7 @@ class AuthService {
           'email': email.trim(),
           'phone': phone.trim(),
           'password': password,
+          'role': role,
         },
       ) as Map<String, dynamic>;
       return await _saveSessionResponse(res);

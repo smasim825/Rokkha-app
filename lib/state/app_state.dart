@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -10,12 +11,14 @@ import '../data/models/alert.dart';
 import '../data/models/auth.dart';
 import '../data/models/family_chat.dart';
 import '../data/models/prediction.dart';
+import '../data/models/rescue_assignment.dart';
 import '../data/services/api_client.dart';
 import '../data/services/auth_service.dart';
 import '../data/services/chat_notification_service.dart';
 import '../data/services/family_chat_service.dart';
 import '../data/services/geo_data_service.dart';
 import '../data/services/location_service.dart';
+import '../data/services/rescuer_service.dart';
 import '../data/services/rokkha_api_service.dart';
 import '../data/services/sos_platform_bridge.dart';
 import '../data/services/stream_chat_service.dart';
@@ -29,6 +32,7 @@ class AppState extends ChangeNotifier {
     FamilyChatService? familyChat,
     StreamChatService? streamChat,
     ChatNotificationService? chatNotifications,
+    RescuerService? rescuer,
   })  : api = api ?? RokkhaApiService(),
         auth = auth ?? AuthService(),
         geo = geo ?? GeoDataService(),
@@ -36,6 +40,7 @@ class AppState extends ChangeNotifier {
         familyChat = familyChat ?? FamilyChatService(),
         streamChat = streamChat ?? StreamChatService(),
         chatNotifications = chatNotifications ?? ChatNotificationService() {
+    this.rescuer = rescuer ?? RescuerService(auth: this.auth);
     _targetDate = Formatters.dhakaToday();
     this.streamChat.onNotificationEvent = _handleIncomingChatEvent;
   }
@@ -47,7 +52,21 @@ class AppState extends ChangeNotifier {
   final FamilyChatService familyChat;
   final StreamChatService streamChat;
   final ChatNotificationService chatNotifications;
+  late final RescuerService rescuer;
   final SosPlatformBridge sosBridge = SosPlatformBridge();
+
+  List<RescueAssignment> _rescueAssignments = const [];
+  List<RescueAssignment> get rescueAssignments => _rescueAssignments;
+  List<RescueNotification> _rescueNotifications = const [];
+  List<RescueNotification> get rescueNotifications => _rescueNotifications;
+  bool _isRescuerLoading = false;
+  bool get isRescuerLoading => _isRescuerLoading;
+  bool _isRescuerBusy = false;
+  bool get isRescuerBusy => _isRescuerBusy;
+  String? _rescuerError;
+  String? get rescuerError => _rescuerError;
+  final Set<String> _seenRescueNotifIds = {};
+  Timer? _rescuerPollTimer;
 
   String? _activeChatChannelId;
   void setActiveChatChannel(String? channelId) {
@@ -219,8 +238,13 @@ class AppState extends ChangeNotifier {
     }
     if (_currentUser != null) {
       await syncPlatformAuth();
-      await refreshFamilyAndChat();
-      await retryPendingOfflineSos();
+      if (_currentUser!.isRescuer) {
+        await refreshRescuerData(notifyNew: false);
+        startRescuerPolling();
+      } else {
+        await refreshFamilyAndChat();
+        await retryPendingOfflineSos();
+      }
     }
     notifyListeners();
   }
@@ -450,7 +474,20 @@ class AppState extends ChangeNotifier {
     if (_currentUser?.lat != null) {
       await refreshLocationReport();
     }
-    await refreshFamilyAndChat();
+    if (_currentUser?.isRescuer == true) {
+      await refreshRescuerData(notifyNew: false);
+      startRescuerPolling();
+    } else {
+      await refreshFamilyAndChat();
+    }
+  }
+
+  Future<void> loginDemoRescuer() async {
+    _currentUser = await auth.loginDemoRescuer();
+    _navIndex = 0;
+    notifyListeners();
+    await refreshRescuerData(notifyNew: false);
+    startRescuerPolling();
   }
 
   Future<void> register({
@@ -458,15 +495,137 @@ class AppState extends ChangeNotifier {
     required String email,
     required String phone,
     required String password,
+    String role = 'user',
   }) async {
     _currentUser = await auth.register(
       name: name,
       email: email,
       phone: phone,
       password: password,
+      role: role,
     );
     notifyListeners();
-    await refreshFamilyAndChat();
+    if (_currentUser?.isRescuer == true) {
+      await refreshRescuerData(notifyNew: false);
+      startRescuerPolling();
+    } else {
+      await refreshFamilyAndChat();
+    }
+  }
+
+  void startRescuerPolling() {
+    _rescuerPollTimer?.cancel();
+    if (_currentUser?.isActiveRescuer != true) return;
+    _rescuerPollTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => refreshRescuerData(notifyNew: true),
+    );
+  }
+
+  void stopRescuerPolling() {
+    _rescuerPollTimer?.cancel();
+    _rescuerPollTimer = null;
+  }
+
+  Future<void> refreshRescuerData({bool notifyNew = true}) async {
+    if (_currentUser?.isActiveRescuer != true) return;
+    if (_rescueAssignments.isEmpty) {
+      _isRescuerLoading = true;
+      notifyListeners();
+    }
+    try {
+      final results = await Future.wait([
+        rescuer.getMyAssignments(),
+        rescuer.getNotifications(unread: false),
+      ]);
+      _rescueAssignments = results[0] as List<RescueAssignment>;
+      _rescueNotifications = results[1] as List<RescueNotification>;
+      _rescuerError = null;
+
+      for (final n in _rescueNotifications) {
+        if (!n.read && !_seenRescueNotifIds.contains(n.id)) {
+          _seenRescueNotifIds.add(n.id);
+          if (notifyNew && _notifRescueUpdates) {
+            await chatNotifications.showDirectNotification(
+              title: n.title,
+              body: n.body,
+              isSos: n.event == 'assigned',
+            );
+          }
+        } else {
+          _seenRescueNotifIds.add(n.id);
+        }
+      }
+    } catch (e) {
+      _rescuerError = e.toString();
+    } finally {
+      _isRescuerLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> acceptRescueAssignment(String assignmentId) async {
+    if (_isRescuerBusy) return;
+    _isRescuerBusy = true;
+    notifyListeners();
+    try {
+      await rescuer.acceptAssignment(assignmentId);
+      await refreshRescuerData(notifyNew: false);
+    } finally {
+      _isRescuerBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> rejectRescueAssignment(
+    String assignmentId, {
+    required String reason,
+    String? note,
+  }) async {
+    if (_isRescuerBusy) return;
+    _isRescuerBusy = true;
+    notifyListeners();
+    try {
+      await rescuer.rejectAssignment(assignmentId, reason: reason, note: note);
+      await refreshRescuerData(notifyNew: false);
+    } finally {
+      _isRescuerBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> completeRescueAssignment(
+    String assignmentId, {
+    required int peopleHelped,
+    String? note,
+  }) async {
+    if (_isRescuerBusy) return;
+    _isRescuerBusy = true;
+    notifyListeners();
+    try {
+      await rescuer.completeAssignment(
+        assignmentId,
+        peopleHelped: peopleHelped,
+        note: note,
+      );
+      await refreshRescuerData(notifyNew: false);
+    } finally {
+      _isRescuerBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> markRescueNotificationRead(String notificationId) async {
+    try {
+      await rescuer.markNotificationRead(notificationId);
+      await refreshRescuerData(notifyNew: false);
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    stopRescuerPolling();
+    super.dispose();
   }
 
   Future<void> savePhone(String phone) async {
@@ -475,6 +634,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    stopRescuerPolling();
     await streamChat.disconnect();
     await auth.logout();
     _currentUser = null;
@@ -482,8 +642,13 @@ class AppState extends ChangeNotifier {
     _familyGroups = const [];
     _invitations = const [];
     _activeSosList = const [];
+    _rescueAssignments = const [];
+    _rescueNotifications = const [];
+    _seenRescueNotifIds.clear();
+    _rescuerError = null;
     _channelPreviews = const {};
     _familyError = null;
+    _navIndex = 0;
     notifyListeners();
   }
 
