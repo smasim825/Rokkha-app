@@ -17,6 +17,46 @@ class RescuerPortalScreen extends StatefulWidget {
 }
 
 class _RescuerPortalScreenState extends State<RescuerPortalScreen> {
+  RescueAssignment? _demoAssignment;
+
+  void _startDemoMission(AppState state) {
+    final user = state.currentUser;
+    setState(() {
+      _demoAssignment = RescueAssignment(
+        id: 'demo_mission_1',
+        reference: 'DEMO-402',
+        status: 'assigned',
+        teamId: user?.teamId ?? 'demo_team',
+        teamName: user?.teamName ?? 'Rokkha Rapid Response Team',
+        group: const RescueAssignmentGroup(
+          id: 'demo_group_1',
+          kind: 'sos',
+          people: 6,
+          priority: 'critical',
+          needs: ['evacuation', 'boat', 'first_aid'],
+          vulnerable: ['children', 'elderly'],
+          lng: 91.3950,
+          lat: 25.0658,
+          label: 'Tahirpur Road, Sunamganj (Demo)',
+        ),
+        route: const RescueAssignmentRoute(
+          coordinates: [
+            [91.4105, 25.0720],
+            [91.4040, 25.0695],
+            [91.3985, 25.0672],
+            [91.3950, 25.0658],
+          ],
+          distanceM: 2400,
+          etaS: 540,
+          source: 'demo',
+          safety: 'unverified',
+        ),
+        note: 'Simulated flood rescue mission for demonstration.',
+        assignedAt: DateTime.now(),
+      );
+    });
+  }
+
   Future<void> _openDirections(double lat, double lng) async {
     final uri = Uri.parse(
       'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving',
@@ -423,10 +463,15 @@ class _RescuerPortalScreenState extends State<RescuerPortalScreen> {
     }
 
     final activeList = state.rescueAssignments.where((a) => a.isActive).toList();
+    final demoActive = _demoAssignment != null && _demoAssignment!.isActive;
+    final hasAnyActive = activeList.isNotEmpty || demoActive;
+    final firstActive =
+        activeList.isNotEmpty ? activeList.first : _demoAssignment;
     final recentList =
         state.rescueAssignments.where((a) => !a.isActive).toList();
     final unreadCount =
         state.rescueNotifications.where((n) => !n.read).length;
+    final isDemoAccount = user.email == 'rescue-team@ops.rokkha.app';
 
     return RefreshIndicator(
       onRefresh: () => state.refreshRescuerData(notifyNew: false),
@@ -460,23 +505,56 @@ class _RescuerPortalScreenState extends State<RescuerPortalScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        user.teamName ?? 'Rescue Team',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              user.teamName ?? 'Rescue Team',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          if (isDemoAccount) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0x33FFD580),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: const Color(0xFFFFD580),
+                                  width: 0.8,
+                                ),
+                              ),
+                              child: const Text(
+                                'DEMO',
+                                style: TextStyle(
+                                  color: Color(0xFFFFD580),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        activeList.isNotEmpty
-                            ? (activeList.first.isAccepted
+                        hasAnyActive
+                            ? (firstActive!.isAccepted
                                 ? 'ON MISSION • ACCEPTED'
                                 : 'NEW ASSIGNMENT PENDING')
                             : 'STANDBY • AVAILABLE',
                         style: TextStyle(
-                          color: activeList.isNotEmpty
+                          color: hasAnyActive
                               ? const Color(0xFFFFD580)
                               : const Color(0xFF9DE2C4),
                           fontSize: 11.5,
@@ -551,7 +629,7 @@ class _RescuerPortalScreenState extends State<RescuerPortalScreen> {
                 child: CircularProgressIndicator(color: RokkhaColors.brand),
               ),
             )
-          else if (activeList.isEmpty)
+          else if (!hasAnyActive)
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -588,10 +666,54 @@ class _RescuerPortalScreenState extends State<RescuerPortalScreen> {
                       color: RokkhaColors.muted,
                     ),
                   ),
+                  const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    onPressed: () => _startDemoMission(state),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                    label: Text(
+                      isBn ? 'ডেমো মিশন দেখুন' : 'Load Demo Mission',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
                 ],
               ),
             )
-          else
+          else if (activeList.isEmpty && demoActive) ...[
+            _ActiveMissionCard(
+              assignment: _demoAssignment!,
+              busy: false,
+              onAccept: () {
+                setState(() {
+                  _demoAssignment = RescueAssignment(
+                    id: _demoAssignment!.id,
+                    reference: _demoAssignment!.reference,
+                    status: 'accepted',
+                    teamId: _demoAssignment!.teamId,
+                    teamName: _demoAssignment!.teamName,
+                    group: _demoAssignment!.group,
+                    route: _demoAssignment!.route,
+                    note: _demoAssignment!.note,
+                    assignedAt: _demoAssignment!.assignedAt,
+                    acceptedAt: DateTime.now(),
+                  );
+                });
+              },
+              onReject: () {
+                setState(() => _demoAssignment = null);
+              },
+              onComplete: () {
+                setState(() => _demoAssignment = null);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Demo rescue completed!'),
+                    backgroundColor: RokkhaColors.brand,
+                  ),
+                );
+              },
+              onOpenDirections: (lat, lng) => _openDirections(lat, lng),
+            ),
+            const SizedBox(height: 14),
+          ] else
             for (final assignment in activeList) ...[
               _ActiveMissionCard(
                 assignment: assignment,

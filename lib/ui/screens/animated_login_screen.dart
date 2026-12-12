@@ -1082,9 +1082,7 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                             size: 18,
                           ),
                           label: Text(
-                            isBn
-                                ? 'উদ্ধারকর্মী ডেমো লগইন'
-                                : 'Rescue Team (Demo Login)',
+                            isBn ? 'উদ্ধারকর্মী লগইন' : 'Rescue Login',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
