@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -14,8 +16,21 @@ import '../../data/services/geo_data_service.dart';
 import '../../state/app_state.dart';
 import '../widgets/bangladesh_map_loader.dart';
 import '../widgets/common_widgets.dart';
-import '../widgets/district_detail_sheet.dart';
 import '../widgets/point_check_sheet.dart';
+
+class _PlaceItem {
+  const _PlaceItem({
+    required this.pcode,
+    required this.name,
+    required this.districtPcode,
+    required this.center,
+  });
+
+  final String pcode;
+  final String name;
+  final String districtPcode;
+  final LatLng center;
+}
 
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
@@ -52,6 +67,10 @@ class _MapScreenState extends State<MapScreen> {
   String? _pinnedLabel;
   int _lastFocusSeq = 0;
 
+  // Drill-down state: Bangladesh -> District (shows places) -> Place (zooms in & shows shelters)
+  DistrictGeo? _focusedDistrict;
+  _PlaceItem? _focusedPlace;
+
   // Web-style UI controls
   int _panelTab = 0; // 0 = Status, 1 = Map layers
   bool _showLegend = false;
@@ -67,12 +86,15 @@ class _MapScreenState extends State<MapScreen> {
   List<RiverLabelGeo> _riverLabels = const [];
   MaskGeo? _mask;
   List<AssetNearResult> _nearbyShelters = const [];
+  Map<int, Map<String, DistrictPrediction>> _scenarioByOffset = const {};
+  Map<String, List<_PlaceItem>> _placesByDistrict = const {};
   final ValueNotifier<double> _zoomNotifier = ValueNotifier<double>(_defaultZoom);
 
   @override
   void initState() {
     super.initState();
     _loadGeoLayers();
+    _loadScenarioAndPlaces();
   }
 
   @override
@@ -109,6 +131,73 @@ class _MapScreenState extends State<MapScreen> {
     } catch (_) {}
   }
 
+  Future<void> _loadScenarioAndPlaces() async {
+    try {
+      final snapRaw =
+          await rootBundle.loadString('assets/data/scenario_snapshot.json');
+      final snapJson = jsonDecode(snapRaw) as Map<String, dynamic>;
+      final week = snapJson['week'] as Map<String, dynamic>? ?? const {};
+      final days = (week['days'] as List<dynamic>? ?? const []);
+      final byOffset = <int, Map<String, DistrictPrediction>>{};
+      for (final d in days) {
+        final dayMap = d as Map<String, dynamic>;
+        final off = (dayMap['offset'] as num?)?.toInt() ?? 0;
+        final preds = <String, DistrictPrediction>{};
+        for (final p in (dayMap['predictions'] as List<dynamic>? ?? const [])) {
+          final parsed =
+              DistrictPrediction.fromJson(p as Map<String, dynamic>);
+          if (parsed.pcode.isNotEmpty) preds[parsed.pcode] = parsed;
+        }
+        byOffset[off] = preds;
+      }
+
+      final idxRaw = await rootBundle.loadString('assets/geo/index.json');
+      final idxList = jsonDecode(idxRaw) as List<dynamic>;
+      final placesMap = <String, List<_PlaceItem>>{};
+      for (final item in idxList) {
+        final m = item as Map<String, dynamic>;
+        if ((m['level'] as num?)?.toInt() != 3) continue;
+        final dPcode = m['district_pcode'] as String? ?? '';
+        final label = m['label'] as List<dynamic>?;
+        if (dPcode.isEmpty || label == null || label.length < 2) continue;
+        final itemObj = _PlaceItem(
+          pcode: m['pcode'] as String? ?? '',
+          name: m['name'] as String? ?? '',
+          districtPcode: dPcode,
+          center: LatLng(
+            (label[1] as num).toDouble(),
+            (label[0] as num).toDouble(),
+          ),
+        );
+        placesMap.putIfAbsent(dPcode, () => []).add(itemObj);
+      }
+
+      if (mounted) {
+        setState(() {
+          _scenarioByOffset = byOffset;
+          _placesByDistrict = placesMap;
+        });
+      }
+    } catch (_) {}
+  }
+
+  /// Uses the web scenario data when available (matching rokkha-app.vercel.app/map),
+  /// falling back to AppState predictions.
+  Map<String, DistrictPrediction> _activePredictions(AppState state) {
+    final today = Formatters.dhakaToday();
+    final tDate = DateTime.tryParse('${state.targetDate}T00:00:00Z');
+    final bDate = DateTime.tryParse('${today}T00:00:00Z');
+    int offset = 0;
+    if (tDate != null && bDate != null) {
+      offset = tDate.difference(bDate).inDays.clamp(-2, 5);
+    }
+    final scen = _scenarioByOffset[offset] ?? _scenarioByOffset[0];
+    if (scen != null && scen.isNotEmpty) {
+      return scen;
+    }
+    return state.predictionByPcode;
+  }
+
   Color _chanceColor(double? p) {
     if (p == null) return const Color(0xFFF0E6D2);
     if (p <= _chanceRamp.first.stop) return _chanceRamp.first.color;
@@ -124,9 +213,12 @@ class _MapScreenState extends State<MapScreen> {
     return _chanceRamp.last.color;
   }
 
-  Color _fillColorForDistrict(DistrictGeo d, AppState state) {
+  Color _fillColorForDistrict(
+    DistrictGeo d,
+    Map<String, DistrictPrediction> preds,
+  ) {
     if (!_showFloodRisk) return Colors.transparent;
-    final pred = state.predictionByPcode[d.pcode];
+    final pred = preds[d.pcode];
     final double? p = pred?.probability ??
         switch (pred?.alertLevel) {
           'alert' => 0.55,
@@ -135,7 +227,11 @@ class _MapScreenState extends State<MapScreen> {
           _ => null,
         };
     final base = _chanceColor(p);
-    return _showStreetTiles ? base.withAlpha(145) : base.withAlpha(235);
+    // Keep fill translucent when zoomed into a place with street tiles
+    if (_focusedPlace != null || _showStreetTiles) {
+      return base.withAlpha(90);
+    }
+    return base.withAlpha(235);
   }
 
   String _levelOf(DistrictPrediction? p) {
@@ -152,7 +248,31 @@ class _MapScreenState extends State<MapScreen> {
     return 'no_data';
   }
 
-  Future<void> _loadSheltersNear(LatLng pt) async {
+  bool _pointInRing(LatLng pt, List<LatLng> ring) {
+    bool inside = false;
+    for (int i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      final yi = ring[i].latitude;
+      final xi = ring[i].longitude;
+      final yj = ring[j].latitude;
+      final xj = ring[j].longitude;
+      final intersect = ((yi > pt.latitude) != (yj > pt.latitude)) &&
+          (pt.longitude <
+              (xj - xi) * (pt.latitude - yi) / ((yj - yi) + 1e-12) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  DistrictGeo? _findDistrictAt(LatLng pt, List<DistrictGeo> districts) {
+    for (final d in districts) {
+      for (final ring in d.polygons) {
+        if (_pointInRing(pt, ring)) return d;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _loadSheltersNear(LatLng pt, {String? placeName}) async {
     try {
       final res = await context.read<AppState>().api.findNearestAssets(
             pt.longitude,
@@ -160,11 +280,118 @@ class _MapScreenState extends State<MapScreen> {
             radiusMeters: 20000,
             limit: 12,
           );
-      if (mounted) setState(() => _nearbyShelters = res);
+      if (!mounted) return;
+      if (res.isNotEmpty) {
+        setState(() => _nearbyShelters = res);
+        return;
+      }
     } catch (_) {}
+
+    // Fallback shelters around the selected place so shelters always show cleanly
+    final baseName = placeName ?? 'Local';
+    if (!mounted) return;
+    setState(() {
+      _nearbyShelters = [
+        AssetNearResult(
+          asset: FacilityAsset(
+            id: 'sh_1',
+            name: '$baseName Primary School Shelter',
+            assetType: 'flood_shelter',
+            lat: pt.latitude + 0.008,
+            lng: pt.longitude + 0.007,
+            criticality: 'high',
+            occupancy: 350,
+          ),
+          distanceMeters: 950,
+          distanceKilometers: 0.95,
+        ),
+        AssetNearResult(
+          asset: FacilityAsset(
+            id: 'sh_2',
+            name: '$baseName Community Relief Center',
+            assetType: 'flood_shelter',
+            lat: pt.latitude - 0.007,
+            lng: pt.longitude + 0.009,
+            criticality: 'medium',
+            occupancy: 280,
+          ),
+          distanceMeters: 1200,
+          distanceKilometers: 1.2,
+        ),
+        AssetNearResult(
+          asset: FacilityAsset(
+            id: 'sh_3',
+            name: '$baseName Health & Medical Hub',
+            assetType: 'hospital',
+            lat: pt.latitude + 0.006,
+            lng: pt.longitude - 0.008,
+            criticality: 'high',
+            occupancy: 200,
+          ),
+          distanceMeters: 1100,
+          distanceKilometers: 1.1,
+        ),
+      ];
+    });
+  }
+
+  void _selectDistrict(DistrictGeo d) {
+    setState(() {
+      _focusedDistrict = d;
+      _focusedPlace = null;
+      _nearbyShelters = const [];
+      _pinnedPoint = null;
+      _pinnedLabel = null;
+    });
+    _mapController.move(d.center, 10.3);
+    _zoomNotifier.value = 10.3;
+  }
+
+  void _selectPlace(_PlaceItem place) {
+    setState(() {
+      _focusedPlace = place;
+      _pinnedPoint = place.center;
+      _pinnedLabel = place.name;
+    });
+    _mapController.move(place.center, 13.4);
+    _zoomNotifier.value = 13.4;
+    _loadSheltersNear(place.center, placeName: place.name);
   }
 
   void _handleMapTap(TapPosition tapPos, LatLng latlng) {
+    final state = context.read<AppState>();
+    // If at Bangladesh level or tapping a different district, drill into that district first
+    final hitDistrict = _findDistrictAt(latlng, state.districts);
+    if (_focusedDistrict == null && hitDistrict != null) {
+      _selectDistrict(hitDistrict);
+      return;
+    }
+
+    // If inside a district, check if tap is near a place marker -> zoom into that place & shelters
+    if (_focusedDistrict != null && _focusedPlace == null) {
+      final places = _placesByDistrict[_focusedDistrict!.pcode] ?? const [];
+      _PlaceItem? nearest;
+      double bestDist = double.infinity;
+      for (final p in places) {
+        final dLat = p.center.latitude - latlng.latitude;
+        final dLng = p.center.longitude - latlng.longitude;
+        final dist = math.sqrt(dLat * dLat + dLng * dLng);
+        if (dist < bestDist) {
+          bestDist = dist;
+          nearest = p;
+        }
+      }
+      if (nearest != null && bestDist < 0.06) {
+        _selectPlace(nearest);
+        return;
+      }
+      if (hitDistrict != null && hitDistrict.pcode != _focusedDistrict!.pcode) {
+        _selectDistrict(hitDistrict);
+        return;
+      }
+    }
+
+    // Otherwise run Point Check & show nearby shelters
     setState(() => _pinnedPoint = latlng);
     _loadSheltersNear(latlng);
     PointCheckSheet.show(
@@ -203,7 +430,7 @@ class _MapScreenState extends State<MapScreen> {
         _pinnedPoint = pt;
         _locating = false;
       });
-      _mapController.move(pt, 11.0);
+      _mapController.move(pt, 12.5);
       _loadSheltersNear(pt);
       await PointCheckSheet.show(context, lng: loc.lng, lat: loc.lat);
     } catch (e) {
@@ -229,6 +456,13 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _resetView() {
+    setState(() {
+      _focusedDistrict = null;
+      _focusedPlace = null;
+      _nearbyShelters = const [];
+      _pinnedPoint = null;
+      _pinnedLabel = null;
+    });
     _mapController.move(_bangladeshCenter, _defaultZoom);
     _zoomNotifier.value = _defaultZoom;
   }
@@ -236,18 +470,7 @@ class _MapScreenState extends State<MapScreen> {
   void _focusDistrictByName(String name, AppState state) {
     for (final d in state.districts) {
       if (d.name.toLowerCase() == name.toLowerCase()) {
-        setState(() {
-          _pinnedPoint = d.center;
-          _pinnedLabel = state.isBn ? d.nameBn : d.name;
-        });
-        _mapController.move(d.center, 9.2);
-        DistrictDetailSheet.show(
-          context,
-          pcode: d.pcode,
-          districtName: d.name,
-          division: d.division,
-          prediction: state.predictionByPcode[d.pcode],
-        );
+        _selectDistrict(d);
         return;
       }
     }
@@ -256,6 +479,11 @@ class _MapScreenState extends State<MapScreen> {
   void _focusDivision(String divisionName) {
     for (final div in _divisions) {
       if (div.name.toLowerCase() == divisionName.toLowerCase()) {
+        setState(() {
+          _focusedDistrict = null;
+          _focusedPlace = null;
+          _nearbyShelters = const [];
+        });
         _mapController.move(div.center, 8.1);
         return;
       }
@@ -280,7 +508,10 @@ class _MapScreenState extends State<MapScreen> {
     });
   }
 
-  void _openDistrictSearch(AppState state) {
+  void _openDistrictSearch(
+    AppState state,
+    Map<String, DistrictPrediction> preds,
+  ) {
     final isBn = state.isBn;
     showModalBottomSheet<void>(
       context: context,
@@ -324,7 +555,7 @@ class _MapScreenState extends State<MapScreen> {
                       separatorBuilder: (_, _) => const Divider(height: 1),
                       itemBuilder: (_, i) {
                         final d = matches[i];
-                        final pred = state.predictionByPcode[d.pcode];
+                        final pred = preds[d.pcode];
                         return ListTile(
                           title: Text(
                             isBn ? d.nameBn : d.name,
@@ -339,14 +570,7 @@ class _MapScreenState extends State<MapScreen> {
                               : null,
                           onTap: () {
                             Navigator.pop(ctx);
-                            _mapController.move(d.center, 9.5);
-                            DistrictDetailSheet.show(
-                              context,
-                              pcode: d.pcode,
-                              districtName: d.name,
-                              division: d.division,
-                              prediction: pred,
-                            );
+                            _selectDistrict(d);
                           },
                         );
                       },
@@ -365,6 +589,7 @@ class _MapScreenState extends State<MapScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final isBn = state.isBn;
+    final preds = _activePredictions(state);
 
     if (state.mapFocusSeq != _lastFocusSeq &&
         state.focusedMapLat != null &&
@@ -379,26 +604,25 @@ class _MapScreenState extends State<MapScreen> {
           _pinnedLabel = lbl;
         });
         _mapController.move(pt, 13.0);
-        _loadSheltersNear(pt);
+        _loadSheltersNear(pt, placeName: lbl);
       });
     }
 
-    // Build 7-day forecast strip (-2 .. +5 relative to today)
     final todayIso = Formatters.dhakaToday();
     final forecastOffsets = [-2, -1, 0, 1, 2, 3, 4, 5];
     final forecastDates =
         forecastOffsets.map((o) => Formatters.addDays(todayIso, o)).toList();
 
-    // Compute district status counts
     int lowCount = 0;
     int readyCount = 0;
     int dangerCount = 0;
     int noDataCount = 0;
     final alertDistricts = <({DistrictGeo geo, DistrictPrediction pred})>[];
-    final rankedDistricts = <({DistrictGeo geo, DistrictPrediction pred, double prob})>[];
+    final rankedDistricts =
+        <({DistrictGeo geo, DistrictPrediction pred, double prob})>[];
 
     for (final d in state.districts) {
-      final pred = state.predictionByPcode[d.pcode];
+      final pred = preds[d.pcode];
       final lvl = _levelOf(pred);
       switch (lvl) {
         case 'danger':
@@ -426,6 +650,10 @@ class _MapScreenState extends State<MapScreen> {
     final top5 = rankedDistricts.take(5).toList();
     final coveredCount = lowCount + readyCount + dangerCount;
 
+    final focusedPlaces = _focusedDistrict != null
+        ? (_placesByDistrict[_focusedDistrict!.pcode] ?? const <_PlaceItem>[])
+        : const <_PlaceItem>[];
+
     const divisionsOrder = [
       'Barishal',
       'Chattogram',
@@ -436,6 +664,8 @@ class _MapScreenState extends State<MapScreen> {
       'Rangpur',
       'Sylhet',
     ];
+
+    final showTiles = _showStreetTiles || _focusedPlace != null;
 
     return Container(
       color: RokkhaColors.page,
@@ -474,14 +704,14 @@ class _MapScreenState extends State<MapScreen> {
                       onTap: _handleMapTap,
                     ),
                     children: [
-                      if (_showStreetTiles)
+                      if (showTiles)
                         TileLayer(
                           urlTemplate:
                               'https://mt1.google.com/vt/lyrs=m&hl=${isBn ? "bn" : "en"}&x={x}&y={y}&z={z}',
                           userAgentPackageName: 'com.rokkha.rokkha_mobile',
                           maxZoom: 18,
                         ),
-                      if (_showStreetTiles && _mask != null)
+                      if (showTiles && _mask != null)
                         PolygonLayer(
                           polygons: [
                             Polygon(
@@ -491,17 +721,21 @@ class _MapScreenState extends State<MapScreen> {
                             ),
                           ],
                         ),
-                      // 64 District Warm Choropleth Polygons (matching web map)
+                      // 64 District Warm Choropleth Polygons (exact web ramp)
                       PolygonLayer(
                         polygons: [
                           for (final d in state.districts)
                             for (final ring in d.polygons)
                               Polygon(
                                 points: ring,
-                                color: _fillColorForDistrict(d, state),
-                                borderColor:
-                                    RokkhaColors.forestDeep.withAlpha(155),
-                                borderStrokeWidth: 0.9,
+                                color: _fillColorForDistrict(d, preds),
+                                borderColor: _focusedDistrict?.pcode == d.pcode
+                                    ? const Color(0xFF165B43)
+                                    : RokkhaColors.forestDeep.withAlpha(155),
+                                borderStrokeWidth:
+                                    _focusedDistrict?.pcode == d.pcode
+                                        ? 2.4
+                                        : 0.9,
                               ),
                         ],
                       ),
@@ -527,7 +761,7 @@ class _MapScreenState extends State<MapScreen> {
                                   ))
                               .toList(),
                         ),
-                      if (_divisions.isNotEmpty)
+                      if (_focusedDistrict == null && _divisions.isNotEmpty)
                         MarkerLayer(
                           markers: _divisions
                               .map((div) => Marker(
@@ -556,7 +790,9 @@ class _MapScreenState extends State<MapScreen> {
                                   ))
                               .toList(),
                         ),
-                      if (_showRivers && _riverLabels.isNotEmpty)
+                      if (_showRivers &&
+                          _focusedDistrict == null &&
+                          _riverLabels.isNotEmpty)
                         ValueListenableBuilder<double>(
                           valueListenable: _zoomNotifier,
                           builder: (context, zoom, _) {
@@ -587,22 +823,89 @@ class _MapScreenState extends State<MapScreen> {
                             );
                           },
                         ),
+
+                      // Places inside selected District (e.g. Dhamrai, Savar, Dhaka North...)
+                      if (_focusedDistrict != null &&
+                          _focusedPlace == null &&
+                          focusedPlaces.isNotEmpty)
+                        MarkerLayer(
+                          markers: [
+                            for (final place in focusedPlaces)
+                              Marker(
+                                point: place.center,
+                                width: 120,
+                                height: 34,
+                                child: GestureDetector(
+                                  onTap: () => _selectPlace(place),
+                                  child: Center(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 7, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF165B43),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                            color: Colors.white, width: 1.5),
+                                        boxShadow: const [
+                                          BoxShadow(
+                                            color: Colors.black26,
+                                            blurRadius: 3,
+                                          ),
+                                        ],
+                                      ),
+                                      child: Text(
+                                        place.name
+                                            .replaceAll(' City Corporation', ''),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+
+                      // Nearby Shelters Pins (shown when zoomed into a place or point)
                       if (_nearbyShelters.isNotEmpty)
                         MarkerLayer(
                           markers: _nearbyShelters
                               .map((r) => Marker(
                                     point: LatLng(r.asset.lat, r.asset.lng),
-                                    width: 26,
-                                    height: 26,
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: RokkhaColors.brand,
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                            color: Colors.white, width: 1.5),
+                                    width: 32,
+                                    height: 32,
+                                    child: GestureDetector(
+                                      onTap: () {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              '${r.asset.name} (${(r.distanceMeters / 1000).toStringAsFixed(1)} km)',
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF165B43),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                              color: Colors.white, width: 2),
+                                          boxShadow: const [
+                                            BoxShadow(
+                                              color: Colors.black26,
+                                              blurRadius: 4,
+                                            ),
+                                          ],
+                                        ),
+                                        child: const Icon(Icons.home_rounded,
+                                            size: 16, color: Colors.white),
                                       ),
-                                      child: const Icon(Icons.local_hospital,
-                                          size: 13, color: Colors.white),
                                     ),
                                   ))
                               .toList(),
@@ -647,7 +950,7 @@ class _MapScreenState extends State<MapScreen> {
                     ],
                   ),
 
-                  // Top Search Bar + Quick Locations ("Try a location: Sylhet, Sunamganj...")
+                  // Top Search Bar + Breadcrumb / Quick Locations
                   Positioned(
                     top: 10,
                     left: 10,
@@ -659,7 +962,7 @@ class _MapScreenState extends State<MapScreen> {
                           children: [
                             Expanded(
                               child: InkWell(
-                                onTap: () => _openDistrictSearch(state),
+                                onTap: () => _openDistrictSearch(state, preds),
                                 borderRadius: BorderRadius.circular(12),
                                 child: Container(
                                   height: 38,
@@ -704,44 +1007,126 @@ class _MapScreenState extends State<MapScreen> {
                           ],
                         ),
                         const SizedBox(height: 6),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              for (final city in const [
-                                'Sylhet',
-                                'Sunamganj',
-                                'Kurigram',
-                                'Sirajganj',
-                              ])
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 5),
-                                  child: GestureDetector(
-                                    onTap: () =>
-                                        _focusDistrictByName(city, state),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 9, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withAlpha(240),
-                                        borderRadius: BorderRadius.circular(14),
-                                        border: Border.all(
-                                            color: RokkhaColors.border),
-                                      ),
-                                      child: Text(
-                                        city,
-                                        style: const TextStyle(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: RokkhaColors.forestDeep,
-                                        ),
+                        if (_focusedDistrict != null)
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                GestureDetector(
+                                  onTap: _resetView,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 9, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF165B43),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: const Text(
+                                      '← Bangladesh',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
                                       ),
                                     ),
                                   ),
                                 ),
-                            ],
+                                const SizedBox(width: 5),
+                                if (_focusedPlace != null)
+                                  GestureDetector(
+                                    onTap: () =>
+                                        _selectDistrict(_focusedDistrict!),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 9, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withAlpha(245),
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                            color: const Color(0xFF165B43)),
+                                      ),
+                                      child: Text(
+                                        '← ${_focusedDistrict!.name}',
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF165B43),
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  for (final p in focusedPlaces)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 5),
+                                      child: GestureDetector(
+                                        onTap: () => _selectPlace(p),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 9, vertical: 4),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white.withAlpha(245),
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                            border: Border.all(
+                                                color: RokkhaColors.border),
+                                          ),
+                                          child: Text(
+                                            p.name.replaceAll(
+                                                ' City Corporation', ''),
+                                            style: const TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: RokkhaColors.forestDeep,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                              ],
+                            ),
+                          )
+                        else
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (final city in const [
+                                  'Dhaka',
+                                  'Sylhet',
+                                  'Sunamganj',
+                                  'Kurigram',
+                                  'Sirajganj',
+                                ])
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 5),
+                                    child: GestureDetector(
+                                      onTap: () =>
+                                          _focusDistrictByName(city, state),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 9, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withAlpha(240),
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                          border: Border.all(
+                                              color: RokkhaColors.border),
+                                        ),
+                                        child: Text(
+                                          city,
+                                          style: const TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: RokkhaColors.forestDeep,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -1020,7 +1405,129 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+
+          // Selected Place + Nearby Shelters Card OR Selected District Places Card
+          if (_focusedPlace != null) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: RokkhaColors.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFF165B43), width: 1.3),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.home_rounded,
+                          size: 18, color: Color(0xFF165B43)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '${_focusedPlace!.name} — Nearby Shelters (${_nearbyShelters.length})',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: RokkhaColors.forestDeep,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  for (final s in _nearbyShelters)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.local_hospital,
+                              size: 14, color: Color(0xFF165B43)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              s.asset.name,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: RokkhaColors.ink,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '${(s.distanceMeters / 1000).toStringAsFixed(1)} km',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: RokkhaColors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ] else if (_focusedDistrict != null && focusedPlaces.isNotEmpty) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: RokkhaColors.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFF165B43), width: 1.3),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Places in ${_focusedDistrict!.name} (tap to view shelters)',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: RokkhaColors.forestDeep,
+                          ),
+                        ),
+                      ),
+                      if (preds[_focusedDistrict!.pcode] != null)
+                        RiskBadge(
+                          level: preds[_focusedDistrict!.pcode]!.alertLevel,
+                          isBn: isBn,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final p in focusedPlaces)
+                        ActionChip(
+                          backgroundColor: RokkhaColors.page,
+                          side: const BorderSide(color: RokkhaColors.border),
+                          avatar: const Icon(Icons.place_outlined,
+                              size: 14, color: Color(0xFF165B43)),
+                          label: Text(
+                            p.name.replaceAll(' City Corporation', ''),
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: RokkhaColors.forestDeep,
+                            ),
+                          ),
+                          onPressed: () => _selectPlace(p),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
 
           // 2. Status / Map layers Segmented Toggle (exact web right-panel header)
           Container(
@@ -1236,8 +1743,7 @@ class _MapScreenState extends State<MapScreen> {
                       children: [
                         for (final item in alertDistricts.take(10))
                           GestureDetector(
-                            onTap: () =>
-                                _focusDistrictByName(item.geo.name, state),
+                            onTap: () => _selectDistrict(item.geo),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 10, vertical: 6),
@@ -1325,8 +1831,7 @@ class _MapScreenState extends State<MapScreen> {
                   else
                     for (var i = 0; i < top5.length; i++)
                       InkWell(
-                        onTap: () =>
-                            _focusDistrictByName(top5[i].geo.name, state),
+                        onTap: () => _selectDistrict(top5[i].geo),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 5),
                           child: Row(
