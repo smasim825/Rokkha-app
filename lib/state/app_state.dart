@@ -626,6 +626,7 @@ class AppState extends ChangeNotifier {
       );
       await _clearPendingOfflineSos();
       await refreshActiveSos();
+      await _notifyFamilySosState(isSos: true);
       return created;
     } on ApiException catch (e) {
       if (e.isNetworkError) {
@@ -717,10 +718,53 @@ class AppState extends ChangeNotifier {
     try {
       await familyChat.resolveSosAsSafe(requestId);
       await refreshActiveSos();
+      await _notifyFamilySosState(isSos: false);
     } finally {
       _isSosBusy = false;
       notifyListeners();
     }
+  }
+
+  Future<void> _notifyFamilySosState({required bool isSos}) async {
+    final senderName = _currentUser?.name ?? 'Family Member';
+    final senderId = _currentUser?.id ?? 'system';
+    final title = isSos ? '🚨 SOS Emergency Alert' : '✅ Marked as Safe';
+    final body = isSos
+        ? '$senderName activated Emergency SOS! Check location immediately.'
+        : '$senderName is now safe. Emergency resolved.';
+
+    await chatNotifications.showDirectNotification(
+      title: title,
+      body: body,
+      isSos: isSos,
+      channelId: _familyGroups.isNotEmpty
+          ? _familyGroups.first.streamChannelId
+          : null,
+    );
+
+    if (_familyGroups.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      for (final g in _familyGroups) {
+        final key = 'rokkha_local_chat_msgs_${g.streamChannelId}';
+        final raw = prefs.getString(key);
+        final list = (raw != null && raw.isNotEmpty)
+            ? (jsonDecode(raw) as List<dynamic>)
+                .map((e) => Map<String, dynamic>.from(e as Map))
+                .toList()
+            : <Map<String, dynamic>>[];
+        list.add({
+          'id': 'sos_${DateTime.now().millisecondsSinceEpoch}',
+          'user_id': senderId,
+          'user_name': senderName,
+          'text': isSos
+              ? '🚨 EMERGENCY SOS activated by $senderName'
+              : '✅ $senderName marked as safe. Emergency resolved.',
+          'created_at': DateTime.now().toIso8601String(),
+        });
+        await prefs.setString(key, jsonEncode(list));
+      }
+    } catch (_) {}
   }
 
   void _handleIncomingChatEvent(dynamic event) {

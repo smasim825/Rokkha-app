@@ -139,6 +139,42 @@ class ChatNotificationService {
     } catch (_) {}
   }
 
+  /// Shows an immediate local notification (used for SOS activation and Safe resolution).
+  Future<void> showDirectNotification({
+    required String title,
+    required String body,
+    bool isSos = false,
+    String? channelId,
+  }) async {
+    await ensureInitialized();
+    final notifId = DateTime.now().millisecondsSinceEpoch & 0x7fffffff;
+    final details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        isSos ? _sosChannelId : _chatChannelId,
+        isSos ? 'Emergency SOS Alerts' : 'Family Chat Messages',
+        importance: isSos ? Importance.max : Importance.high,
+        priority: isSos ? Priority.max : Priority.high,
+        playSound: true,
+        enableVibration: true,
+        category: isSos
+            ? AndroidNotificationCategory.alarm
+            : AndroidNotificationCategory.message,
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBanner: true,
+        presentList: true,
+        presentSound: true,
+        interruptionLevel: isSos
+            ? InterruptionLevel.timeSensitive
+            : InterruptionLevel.active,
+      ),
+    );
+    try {
+      await _plugin.show(notifId, title, body, details, payload: channelId);
+    } catch (_) {}
+  }
+
   static String _formatBody(Message msg, {required bool isSos}) {
     if (isSos) {
       return 'Emergency SOS activated! Tap to view location and respond.';

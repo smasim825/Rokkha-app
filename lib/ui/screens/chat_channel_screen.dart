@@ -595,6 +595,10 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
 
     try {
       await state.resolveMySos(sos.id);
+      if (_localMode) {
+        await _loadLocalMessages();
+        if (mounted) setState(() {});
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
