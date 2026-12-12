@@ -10,13 +10,13 @@ import '../../core/theme/rokkha_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/services/shake_sos_service.dart';
 import '../../state/app_state.dart';
+import '../../features/rescuer/screens/rescuer_shell.dart';
 import '../screens/account_screen.dart';
 import '../screens/aid_screen.dart';
 import '../screens/animated_login_screen.dart';
 import '../screens/family_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/map_screen.dart';
-import '../screens/rescuer_portal_screen.dart';
 import '../widgets/sos_countdown_overlay.dart';
 import 'animated_bottom_nav.dart';
 
@@ -351,10 +351,20 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     });
 
     final isRescuer = state.currentUser?.isRescuer == true;
+    if (isRescuer) {
+      return Stack(
+        children: [
+          const RescuerShell(),
+          if (widget.showStartupOverlay)
+            const Positioned.fill(
+              child: StartupSplashAndLoginOverlay(),
+            ),
+        ],
+      );
+    }
+
     final screens = [
-      isRescuer
-          ? const RescuerPortalScreen()
-          : HomeScreen(onOpenAccount: () => _openAccount(context)),
+      HomeScreen(onOpenAccount: () => _openAccount(context)),
       const MapScreen(),
       const FamilyScreen(),
       const AidScreen(),
@@ -467,12 +477,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         onSosTap: () => _openSosSheet(context, state),
         items: [
           RokkhaNavItem(
-            icon: isRescuer
-                ? Icons.health_and_safety_outlined
-                : Icons.home_outlined,
-            activeIcon:
-                isRescuer ? Icons.health_and_safety : Icons.home,
-            label: isRescuer ? (isBn ? 'মিশন' : 'Missions') : s.navHome,
+            icon: Icons.home_outlined,
+            activeIcon: Icons.home,
+            label: s.navHome,
           ),
           RokkhaNavItem(
             icon: Icons.map_outlined,
