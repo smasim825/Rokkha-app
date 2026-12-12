@@ -33,7 +33,8 @@ class RescuerTopBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
-    final demo = context.watch<RescuerDemoController>();
+    final appState = context.watch<AppState>();
+    final isBn = appState.isBn;
     return AppBar(
       toolbarHeight: 60,
       backgroundColor: const Color(0xFFFAFAF7),
@@ -56,41 +57,39 @@ class RescuerTopBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       actions: [
         Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-            decoration: BoxDecoration(
-              color: demo.isOffline
-                  ? const Color(0xFFFDECEC)
-                  : const Color(0xFFEDEBE2),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: demo.isOffline
-                    ? RokkhaColors.dangerAccent
-                    : const Color(0xFFC69A50),
+          child: Material(
+            color: const Color(0xFFEDEBE2),
+            borderRadius: BorderRadius.circular(24),
+            child: InkWell(
+              onTap: appState.toggleLanguage,
+              borderRadius: BorderRadius.circular(24),
+              child: Container(
+                height: 34,
+                padding: const EdgeInsets.symmetric(horizontal: 11),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: const Color(0xFF78958A)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.language,
+                      size: 15,
+                      color: Color(0xFF263B32),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      isBn ? 'EN / বাং' : 'বাং / EN',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                        color: Color(0xFF263B32),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  demo.isOffline ? Icons.cloud_off_rounded : Icons.science_outlined,
-                  size: 13,
-                  color: demo.isOffline
-                      ? RokkhaColors.dangerAccent
-                      : const Color(0xFF263B32),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  demo.isOffline ? 'OFFLINE' : 'DEMO',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                    color: demo.isOffline
-                        ? RokkhaColors.dangerAccent
-                        : const Color(0xFF263B32),
-                  ),
-                ),
-              ],
             ),
           ),
         ),
