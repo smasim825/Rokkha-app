@@ -1056,9 +1056,9 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                           ),
                           onPressed: widget.onSkip,
                           child: Text(
-                            isBn
-                                ? 'অতিথি হিসেবে চালিয়ে যান (জরুরি অ্যাক্সেস) →'
-                                : 'Continue as guest (Emergency Access) →',
+                            isBn ? 'অতিথি হিসেবে চালিয়ে যান' : 'Continue with guest',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 12.5,
@@ -1083,8 +1083,10 @@ class _AnimatedCurvedLoginViewState extends State<_AnimatedCurvedLoginView>
                           ),
                           label: Text(
                             isBn
-                                ? 'উদ্ধারকর্মী পোর্টাল (ডেমো লগইন)'
-                                : 'Rescue Team Portal (Demo Login)',
+                                ? 'উদ্ধারকর্মী ডেমো লগইন'
+                                : 'Rescue Team (Demo Login)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 12.5,
