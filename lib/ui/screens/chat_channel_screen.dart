@@ -45,6 +45,9 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
   bool _isWatching = true;
   bool _localMode = false;
   List<Map<String, dynamic>> _localMessages = [];
+  String? _localGroupName;
+  String? _localGroupImagePath;
+  Map<String, String> _localNicknames = {};
   String? _error;
 
   final TextEditingController _msgCtrl = TextEditingController();
@@ -90,15 +93,42 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
     final raw = prefs.getString(_localMsgsKey);
     if (raw == null || raw.isEmpty) {
       _localMessages = [];
-      return;
+    } else {
+      try {
+        final list = jsonDecode(raw) as List<dynamic>;
+        _localMessages =
+            list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      } catch (_) {
+        _localMessages = [];
+      }
     }
-    try {
-      final list = jsonDecode(raw) as List<dynamic>;
-      _localMessages =
-          list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    } catch (_) {
-      _localMessages = [];
+
+    final metaRaw =
+        prefs.getString('rokkha_local_group_meta_${widget.channelId}');
+    if (metaRaw != null && metaRaw.isNotEmpty) {
+      try {
+        final meta = jsonDecode(metaRaw) as Map<String, dynamic>;
+        _localGroupName = meta['name'] as String?;
+        _localGroupImagePath = meta['image_path'] as String?;
+      } catch (_) {}
     }
+
+    final nickRaw =
+        prefs.getString('rokkha_local_nicknames_${widget.channelId}');
+    if (nickRaw != null && nickRaw.isNotEmpty) {
+      try {
+        final nicks = jsonDecode(nickRaw) as Map<String, dynamic>;
+        _localNicknames =
+            nicks.map((k, v) => MapEntry(k.toString(), v.toString()));
+      } catch (_) {}
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _appendLocalMessage(Map<String, dynamic> msg) async {
+    setState(() => _localMessages.add(msg));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_localMsgsKey, jsonEncode(_localMessages));
   }
 
   Future<void> _sendLocalMessage() async {
@@ -108,16 +138,31 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
     final user = state.currentUser;
     if (user == null) return;
     _msgCtrl.clear();
-    final msg = <String, dynamic>{
+    await _appendLocalMessage({
       'id': 'm_${DateTime.now().millisecondsSinceEpoch}',
       'user_id': user.id,
       'user_name': user.name,
       'text': text,
       'created_at': DateTime.now().toIso8601String(),
-    };
-    setState(() => _localMessages.add(msg));
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_localMsgsKey, jsonEncode(_localMessages));
+    });
+  }
+
+  Future<void> _openGroupSettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => GroupSettingsScreen(
+          channel: _channel,
+          channelId: widget.channelId,
+          group: widget.group,
+          initialTitle: _localGroupName ?? widget.title,
+        ),
+      ),
+    );
+    if (_localMode) {
+      await _loadLocalMessages();
+    } else if (mounted) {
+      setState(() {});
+    }
   }
 
   Future<void> _initChannel() async {
@@ -206,12 +251,30 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
 
   Future<void> _shareLocation() async {
     final ch = _channel;
-    if (ch == null) return;
+    if (ch == null && !_localMode) return;
     final state = context.read<AppState>();
     try {
       final pos = await state.location.getCurrentLocation();
+      if (_localMode) {
+        final user = state.currentUser;
+        if (user == null) return;
+        final label = user.locationLabel ?? 'Current Location';
+        await _appendLocalMessage({
+          'id': 'loc_${DateTime.now().millisecondsSinceEpoch}',
+          'user_id': user.id,
+          'user_name': user.name,
+          'event': 'location',
+          'lat': pos.lat,
+          'lng': pos.lng,
+          'location_label': label,
+          'text':
+              '📍 Shared Location: $label (${pos.lat.toStringAsFixed(5)}, ${pos.lng.toStringAsFixed(5)})',
+          'created_at': DateTime.now().toIso8601String(),
+        });
+        return;
+      }
       await state.streamChat.sendLocationMessage(
-        channel: ch,
+        channel: ch!,
         lat: pos.lat,
         lng: pos.lng,
         label: state.currentUser?.locationLabel,
@@ -261,7 +324,7 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
 
   Future<void> _sendPhoto(ImageSource source) async {
     final ch = _channel;
-    if (ch == null) return;
+    if (ch == null && !_localMode) return;
     final picker = ImagePicker();
     final picked = await picker.pickImage(
       source: source,
@@ -272,8 +335,24 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
 
     setState(() => _sending = true);
     try {
+      if (_localMode) {
+        if (!mounted) return;
+        final user = context.read<AppState>().currentUser;
+        if (user != null) {
+          await _appendLocalMessage({
+            'id': 'img_${DateTime.now().millisecondsSinceEpoch}',
+            'user_id': user.id,
+            'user_name': user.name,
+            'event': 'image',
+            'image_path': picked.path,
+            'text': '',
+            'created_at': DateTime.now().toIso8601String(),
+          });
+        }
+        return;
+      }
       final bytes = await picked.readAsBytes();
-      final res = await ch.sendImage(
+      final res = await ch!.sendImage(
         AttachmentFile(
           path: picked.path,
           name: picked.name,
@@ -368,7 +447,7 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
 
   Future<void> _stopAndSendVoiceRecording() async {
     final ch = _channel;
-    if (ch == null || !_isRecording) return;
+    if ((ch == null && !_localMode) || !_isRecording) return;
     _recordTimer?.cancel();
     setState(() {
       _isRecording = false;
@@ -379,8 +458,25 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
       if (path == null) return;
       final file = File(path);
       if (!await file.exists()) return;
+      if (_localMode) {
+        if (!mounted) return;
+        final user = context.read<AppState>().currentUser;
+        if (user != null) {
+          await _appendLocalMessage({
+            'id': 'voice_${DateTime.now().millisecondsSinceEpoch}',
+            'user_id': user.id,
+            'user_name': user.name,
+            'event': 'voice',
+            'voice_path': path,
+            'duration_s': _recordSeconds,
+            'text': '🎤 Voice message (${_recordSeconds}s)',
+            'created_at': DateTime.now().toIso8601String(),
+          });
+        }
+        return;
+      }
       final bytes = await file.readAsBytes();
-      final res = await ch.sendFile(
+      final res = await ch!.sendFile(
         AttachmentFile(
           path: path,
           name: 'voice_${DateTime.now().millisecondsSinceEpoch}.m4a',
@@ -631,7 +727,9 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
           children: [
             InteractiveViewer(
               child: Center(
-                child: Image.network(url, fit: BoxFit.contain),
+                child: (url.startsWith('http://') || url.startsWith('https://'))
+                    ? Image.network(url, fit: BoxFit.contain)
+                    : Image.file(File(url), fit: BoxFit.contain),
               ),
             ),
             Positioned(
@@ -659,7 +757,14 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
     final appBarBg =
         hasEmergency ? RokkhaColors.dangerAccent : RokkhaColors.forestDeep;
     final groupImg = _channel?.extraData['image'] as String?;
-    final headerTitle = _channel?.name ?? widget.title;
+    final headerTitle = _localGroupName ?? _channel?.name ?? widget.title;
+    final ImageProvider? headerAvatar = (_localGroupImagePath != null &&
+            _localGroupImagePath!.isNotEmpty &&
+            File(_localGroupImagePath!).existsSync())
+        ? FileImage(File(_localGroupImagePath!))
+        : (groupImg != null && groupImg.isNotEmpty)
+            ? NetworkImage(groupImg)
+            : null;
 
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
@@ -670,29 +775,14 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
           foregroundColor: Colors.white,
           titleSpacing: 0,
           title: InkWell(
-            onTap: _channel != null
-                ? () async {
-                    await Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => GroupSettingsScreen(
-                          channel: _channel!,
-                          group: widget.group,
-                          initialTitle: widget.title,
-                        ),
-                      ),
-                    );
-                    if (mounted) setState(() {});
-                  }
-                : null,
+            onTap: (_channel != null || _localMode) ? _openGroupSettings : null,
             child: Row(
               children: [
                 CircleAvatar(
                   radius: 18,
                   backgroundColor: Colors.white.withAlpha(35),
-                  backgroundImage: (groupImg != null && groupImg.isNotEmpty)
-                      ? NetworkImage(groupImg)
-                      : null,
-                  child: (groupImg == null || groupImg.isEmpty)
+                  backgroundImage: headerAvatar,
+                  child: headerAvatar == null
                       ? const Icon(Icons.groups_rounded,
                           color: Colors.white, size: 20)
                       : null,
@@ -734,25 +824,14 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
             IconButton(
               tooltip: state.isBn ? 'অবস্থান শেয়ার করুন' : 'Share Location',
               icon: const Icon(Icons.location_on_outlined),
-              onPressed: _channel != null ? _shareLocation : null,
+              onPressed:
+                  (_channel != null || _localMode) ? _shareLocation : null,
             ),
             IconButton(
               tooltip: state.isBn ? 'গ্রুপ সেটিংস' : 'Group Settings',
               icon: const Icon(Icons.settings_outlined),
-              onPressed: _channel != null
-                  ? () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => GroupSettingsScreen(
-                            channel: _channel!,
-                            group: widget.group,
-                            initialTitle: widget.title,
-                          ),
-                        ),
-                      );
-                      if (mounted) setState(() {});
-                    }
-                  : null,
+              onPressed:
+                  (_channel != null || _localMode) ? _openGroupSettings : null,
             ),
           ],
         ),
@@ -779,135 +858,297 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
 
   Widget _buildLocalChatBody(AppState appState) {
     final myId = appState.currentUser?.id;
-    final inviteCode = widget.group?.inviteCode ?? '';
     return Column(
       children: [
-        if (inviteCode.isNotEmpty)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            color: RokkhaColors.brandSoft,
-            child: Row(
-              children: [
-                const Icon(Icons.group_outlined,
-                    size: 16, color: RokkhaColors.forestDeep),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Invite Code: $inviteCode • ${widget.group?.members.length ?? 1} member(s)',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: RokkhaColors.forestDeep,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
         Expanded(
           child: _localMessages.isEmpty
               ? Center(
                   child: Text(
                     appState.isBn
                         ? 'পরিবারের সদস্যদের সাথে চ্যাট শুরু করুন।'
-                        : 'Say hello to your family group!',
+                        : 'No messages yet. Say hello to your family!',
                     style: const TextStyle(color: RokkhaColors.muted),
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.all(14),
+                  controller: _scrollCtrl,
+                  reverse: true,
+                  padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
                   itemCount: _localMessages.length,
-                  itemBuilder: (context, i) {
-                    final m = _localMessages[i];
-                    final isMe = m['user_id'] == myId;
-                    return Align(
-                      alignment:
-                          isMe ? Alignment.centerRight : Alignment.centerLeft,
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
-                        constraints: const BoxConstraints(maxWidth: 280),
-                        decoration: BoxDecoration(
-                          color: isMe
-                              ? RokkhaColors.forestDeep
-                              : RokkhaColors.surface,
-                          borderRadius: BorderRadius.circular(14),
-                          border: isMe
-                              ? null
-                              : Border.all(color: RokkhaColors.border),
+                  itemBuilder: (context, idx) {
+                    final m = _localMessages[_localMessages.length - 1 - idx];
+                    final event = m['event'] as String?;
+                    if (event == 'sos_activated') {
+                      return _buildLocalSosActivatedCard(m, appState.isBn);
+                    }
+                    if (event == 'sos_resolved') {
+                      return _buildLocalSosResolvedCard(m);
+                    }
+                    return _buildLocalMessageBubble(m, myId, appState.isBn);
+                  },
+                ),
+        ),
+        _buildComposer(appState, onSendText: _sendLocalMessage),
+      ],
+    );
+  }
+
+  Widget _buildLocalSosActivatedCard(Map<String, dynamic> m, bool isBn) {
+    final lat = (m['lat'] as num?)?.toDouble();
+    final lng = (m['lng'] as num?)?.toDouble();
+    final text = m['text'] as String? ?? '';
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: RokkhaColors.dangerSoft,
+        border: Border.all(color: RokkhaColors.dangerAccent, width: 1.5),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            text,
+            style: const TextStyle(
+              color: RokkhaColors.dangerAccent,
+              fontWeight: FontWeight.w700,
+              height: 1.4,
+            ),
+          ),
+          if (lat != null && lng != null) ...[
+            const SizedBox(height: 10),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: RokkhaColors.forestDeep,
+                elevation: 0,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              ),
+              onPressed: () {
+                Navigator.of(context).popUntil((route) => route.isFirst);
+                context.read<AppState>().openMapAtLocation(
+                      lat: lat,
+                      lng: lng,
+                      label: 'SOS Last Location',
+                    );
+              },
+              icon: const Icon(Icons.location_on_rounded, size: 16),
+              label: Text(
+                isBn ? 'সর্বশেষ অবস্থান' : 'Last Location',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLocalSosResolvedCard(Map<String, dynamic> m) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: RokkhaColors.brandSoft,
+        border: Border.all(color: RokkhaColors.brand),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(
+        m['text'] as String? ?? '',
+        style: const TextStyle(
+          color: RokkhaColors.forestDeep,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLocalMessageBubble(
+    Map<String, dynamic> m,
+    String? myId,
+    bool isBn,
+  ) {
+    final senderId = m['user_id'] as String? ?? '';
+    final isMine = senderId == myId;
+    final rawName = m['user_name'] as String? ?? 'Member';
+    final nick = _localNicknames[senderId];
+    final senderName = (nick != null && nick.trim().isNotEmpty)
+        ? nick.trim()
+        : rawName;
+    final bubbleColor = isMine ? RokkhaColors.forestDeep : RokkhaColors.surface;
+    final textColor = isMine ? Colors.white : RokkhaColors.ink;
+    final timeColor = isMine ? Colors.white70 : RokkhaColors.muted;
+    final createdAt = DateTime.tryParse(m['created_at'] as String? ?? '') ??
+        DateTime.now();
+    final timeStr = DateFormat('HH:mm').format(createdAt.toLocal());
+    final imagePath = m['image_path'] as String?;
+    final lat = (m['lat'] as num?)?.toDouble();
+    final lng = (m['lng'] as num?)?.toDouble();
+    final locLabel = m['location_label'] as String?;
+    final text = m['text'] as String? ?? '';
+
+    return Align(
+      alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!isMine)
+            Padding(
+              padding: const EdgeInsets.only(top: 3, right: 6),
+              child: CircleAvatar(
+                radius: 14,
+                backgroundColor: RokkhaColors.brandSoft,
+                child: Text(
+                  senderName.isNotEmpty ? senderName[0].toUpperCase() : 'M',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: RokkhaColors.forestDeep,
+                  ),
+                ),
+              ),
+            ),
+          Flexible(
+            child: Container(
+              margin: EdgeInsets.only(
+                top: 3,
+                bottom: 3,
+                left: isMine ? 54 : 0,
+                right: isMine ? 4 : 54,
+              ),
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+              decoration: BoxDecoration(
+                color: bubbleColor,
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(14),
+                  topRight: const Radius.circular(14),
+                  bottomLeft: Radius.circular(isMine ? 14 : 4),
+                  bottomRight: Radius.circular(isMine ? 4 : 14),
+                ),
+                border: isMine ? null : Border.all(color: RokkhaColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!isMine)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Text(
+                        senderName,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: RokkhaColors.brandStrong,
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (!isMe)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 2),
-                                child: Text(
-                                  m['user_name'] as String? ?? 'Member',
-                                  style: const TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: RokkhaColors.brand,
-                                  ),
-                                ),
+                      ),
+                    ),
+                  if (imagePath != null && imagePath.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: GestureDetector(
+                        onTap: () => _openPhotoViewer(imagePath),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: 230,
+                              maxHeight: 250,
+                            ),
+                            child: Image.file(
+                              File(imagePath),
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  Container(
+                                width: 180,
+                                height: 120,
+                                color: RokkhaColors.brandSoft,
+                                child: const Icon(Icons.broken_image_outlined),
                               ),
-                            Text(
-                              m['text'] as String? ?? '',
-                              style: TextStyle(
-                                color: isMe ? Colors.white : RokkhaColors.ink,
-                                fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (lat != null && lng != null)
+                    InkWell(
+                      onTap: () {
+                        Navigator.of(context).popUntil((r) => r.isFirst);
+                        context.read<AppState>().openMapAtLocation(
+                              lat: lat,
+                              lng: lng,
+                              label: locLabel ?? 'Shared Location',
+                            );
+                      },
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: isMine
+                              ? Colors.white.withAlpha(28)
+                              : RokkhaColors.brandSoft,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.location_on_rounded,
+                              size: 16,
+                              color: isMine ? Colors.white : RokkhaColors.brand,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                locLabel ??
+                                    '${lat.toStringAsFixed(4)}, ${lng.toStringAsFixed(4)}',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: textColor,
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                    );
-                  },
-                ),
-        ),
-        SafeArea(
-          top: false,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-            decoration: const BoxDecoration(
-              color: RokkhaColors.surface,
-              border: Border(top: BorderSide(color: RokkhaColors.border)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _msgCtrl,
-                    decoration: InputDecoration(
-                      hintText: appState.isBn
-                          ? 'বার্তা লিখুন...'
-                          : 'Type a message...',
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(22),
+                    )
+                  else if (text.isNotEmpty)
+                    Text(
+                      text,
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 14,
+                        height: 1.35,
                       ),
                     ),
-                    onSubmitted: (_) => _sendLocalMessage(),
+                  const SizedBox(height: 3),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        timeStr,
+                        style: TextStyle(fontSize: 10, color: timeColor),
+                      ),
+                      if (isMine) ...[
+                        const SizedBox(width: 3),
+                        Icon(
+                          Icons.done_all_rounded,
+                          size: 13,
+                          color: timeColor,
+                        ),
+                      ],
+                    ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                CircleAvatar(
-                  backgroundColor: RokkhaColors.forestDeep,
-                  child: IconButton(
-                    icon: const Icon(Icons.send_rounded,
-                        color: Colors.white, size: 18),
-                    onPressed: _sendLocalMessage,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -1137,162 +1378,166 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
           ),
 
         // WhatsApp-style Bottom Composer (in Rokkha colors, no call/video)
-        SafeArea(
-          top: false,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-            color: RokkhaColors.page,
-            child: _isRecording
-                ? Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Cancel recording',
-                        onPressed: _cancelVoiceRecording,
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          color: RokkhaColors.dangerAccent,
-                          size: 26,
-                        ),
+        _buildComposer(appState, onSendText: _sendTextMessage),
+      ],
+    );
+  }
+
+  Widget _buildComposer(
+    AppState appState, {
+    required VoidCallback onSendText,
+  }) {
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+        color: RokkhaColors.page,
+        child: _isRecording
+            ? Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Cancel recording',
+                    onPressed: _cancelVoiceRecording,
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      color: RokkhaColors.dangerAccent,
+                      size: 26,
+                    ),
+                  ),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 11),
+                      decoration: BoxDecoration(
+                        color: RokkhaColors.surface,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                            color: RokkhaColors.dangerAccent.withAlpha(110)),
                       ),
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 11),
-                          decoration: BoxDecoration(
-                            color: RokkhaColors.surface,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(
-                                color: RokkhaColors.dangerAccent.withAlpha(110)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.fiber_manual_record,
-                                  color: RokkhaColors.dangerAccent, size: 14),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Recording ${_recordSeconds ~/ 60}:${(_recordSeconds % 60).toString().padLeft(2, '0')}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: RokkhaColors.forestDeep,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Material(
-                        color: RokkhaColors.brand,
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          onTap: _stopAndSendVoiceRecording,
-                          customBorder: const CircleBorder(),
-                          child: const Padding(
-                            padding: EdgeInsets.all(11),
-                            child: Icon(
-                              Icons.send_rounded,
-                              color: Colors.white,
-                              size: 20,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.fiber_manual_record,
+                              color: RokkhaColors.dangerAccent, size: 14),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Recording ${_recordSeconds ~/ 60}:${(_recordSeconds % 60).toString().padLeft(2, '0')}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: RokkhaColors.forestDeep,
                             ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
-                  )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      IconButton(
-                        onPressed: _sending ? null : _openAttachMenu,
-                        icon: const Icon(
-                          Icons.add_circle_outline_rounded,
-                          color: RokkhaColors.forestDeep,
-                          size: 26,
-                        ),
-                      ),
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          decoration: BoxDecoration(
-                            color: RokkhaColors.surface,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: RokkhaColors.border),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _msgCtrl,
-                                  focusNode: _inputFocus,
-                                  minLines: 1,
-                                  maxLines: 4,
-                                  textCapitalization:
-                                      TextCapitalization.sentences,
-                                  decoration: InputDecoration(
-                                    hintText: appState.isBn
-                                        ? 'বার্তা লিখুন...'
-                                        : 'Message',
-                                    border: InputBorder.none,
-                                    enabledBorder: InputBorder.none,
-                                    focusedBorder: InputBorder.none,
-                                    contentPadding:
-                                        const EdgeInsets.symmetric(vertical: 10),
-                                  ),
-                                  onSubmitted: (_) => _sendTextMessage(),
-                                ),
-                              ),
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
-                                onPressed: _sending
-                                    ? null
-                                    : () => _sendPhoto(ImageSource.camera),
-                                icon: const Icon(
-                                  Icons.camera_alt_outlined,
-                                  color: RokkhaColors.muted,
-                                  size: 22,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Material(
-                        color: RokkhaColors.brand,
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          onTap: _sending
-                              ? null
-                              : (_hasText
-                                  ? _sendTextMessage
-                                  : _startVoiceRecording),
-                          customBorder: const CircleBorder(),
-                          child: Padding(
-                            padding: const EdgeInsets.all(11),
-                            child: _sending
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : Icon(
-                                    _hasText
-                                        ? Icons.send_rounded
-                                        : Icons.mic_rounded,
-                                    color: Colors.white,
-                                    size: 20,
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-          ),
-        ),
-      ],
+                  const SizedBox(width: 6),
+                  Material(
+                    color: RokkhaColors.brand,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      onTap: _stopAndSendVoiceRecording,
+                      customBorder: const CircleBorder(),
+                      child: const Padding(
+                        padding: EdgeInsets.all(11),
+                        child: Icon(
+                          Icons.send_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  IconButton(
+                    onPressed: _sending ? null : _openAttachMenu,
+                    icon: const Icon(
+                      Icons.add_circle_outline_rounded,
+                      color: RokkhaColors.forestDeep,
+                      size: 26,
+                    ),
+                  ),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: RokkhaColors.surface,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: RokkhaColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _msgCtrl,
+                              focusNode: _inputFocus,
+                              minLines: 1,
+                              maxLines: 4,
+                              textCapitalization: TextCapitalization.sentences,
+                              decoration: InputDecoration(
+                                hintText: appState.isBn
+                                    ? 'বার্তা লিখুন...'
+                                    : 'Message',
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                contentPadding:
+                                    const EdgeInsets.symmetric(vertical: 10),
+                              ),
+                              onSubmitted: (_) => onSendText(),
+                            ),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _sending
+                                ? null
+                                : () => _sendPhoto(ImageSource.camera),
+                            icon: const Icon(
+                              Icons.camera_alt_outlined,
+                              color: RokkhaColors.muted,
+                              size: 22,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Material(
+                    color: RokkhaColors.brand,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      onTap: _sending
+                          ? null
+                          : (_hasText ? onSendText : _startVoiceRecording),
+                      customBorder: const CircleBorder(),
+                      child: Padding(
+                        padding: const EdgeInsets.all(11),
+                        child: _sending
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Icon(
+                                _hasText
+                                    ? Icons.send_rounded
+                                    : Icons.mic_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+      ),
     );
   }
 

@@ -1,7 +1,11 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stream_chat_flutter/stream_chat_flutter.dart';
 
 import '../../core/theme/rokkha_theme.dart';
@@ -11,12 +15,14 @@ import '../../state/app_state.dart';
 class GroupSettingsScreen extends StatefulWidget {
   const GroupSettingsScreen({
     super.key,
-    required this.channel,
+    this.channel,
+    this.channelId,
     this.group,
     required this.initialTitle,
   });
 
-  final Channel channel;
+  final Channel? channel;
+  final String? channelId;
   final FamilyGroup? group;
   final String initialTitle;
 
@@ -28,25 +34,99 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
   bool _uploadingPhoto = false;
   late String _title;
   FamilyGroup? _group;
+  String? _localImagePath;
+  Map<String, String> _localNicknames = {};
+  List<String> _localPhotos = [];
+  bool _muted = false;
+
+  String get _storageId =>
+      widget.channelId ??
+      widget.channel?.id ??
+      widget.group?.streamChannelId ??
+      widget.group?.id ??
+      widget.initialTitle;
 
   @override
   void initState() {
     super.initState();
-    _title = widget.channel.name ?? widget.initialTitle;
+    _title = widget.channel?.name ?? widget.group?.name ?? widget.initialTitle;
     _group = widget.group;
+    _loadLocalPrefs();
+  }
+
+  Future<void> _loadLocalPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    final metaRaw = prefs.getString('rokkha_local_group_meta_$_storageId');
+    final nickRaw = prefs.getString('rokkha_local_nicknames_$_storageId');
+    final msgsRaw = prefs.getString('rokkha_local_chat_msgs_$_storageId');
+    final muted = prefs.getBool('rokkha_muted_group_$_storageId') ?? false;
+    String? titleOverride;
+    String? imgPath;
+    if (metaRaw != null && metaRaw.isNotEmpty) {
+      try {
+        final m = jsonDecode(metaRaw) as Map<String, dynamic>;
+        titleOverride = m['name'] as String?;
+        imgPath = m['image_path'] as String?;
+      } catch (_) {}
+    }
+    final nicks = <String, String>{};
+    if (nickRaw != null && nickRaw.isNotEmpty) {
+      try {
+        final m = jsonDecode(nickRaw) as Map<String, dynamic>;
+        m.forEach((k, v) => nicks[k] = v.toString());
+      } catch (_) {}
+    }
+    final photos = <String>[];
+    if (msgsRaw != null && msgsRaw.isNotEmpty) {
+      try {
+        final list = jsonDecode(msgsRaw) as List<dynamic>;
+        for (final item in list.reversed) {
+          if (item is Map && item['image_path'] is String) {
+            final p = item['image_path'] as String;
+            if (p.isNotEmpty) photos.add(p);
+          }
+        }
+      } catch (_) {}
+    }
+    if (mounted) {
+      setState(() {
+        if (titleOverride != null && titleOverride.isNotEmpty) {
+          _title = titleOverride;
+        }
+        _localImagePath = imgPath;
+        _localNicknames = nicks;
+        _localPhotos = photos;
+        _muted = muted;
+      });
+    }
   }
 
   Map<String, String> get _nicknames {
-    final raw = widget.channel.extraData['rokkha_nicknames'];
+    final ch = widget.channel;
+    if (ch == null) return _localNicknames;
+    final raw = ch.extraData['rokkha_nicknames'];
     if (raw is Map) {
       return raw.map((k, v) => MapEntry(k.toString(), v.toString()));
     }
-    return {};
+    return _localNicknames;
   }
 
   String? get _groupImageUrl {
-    final img = widget.channel.extraData['image'];
-    if (img is String && img.isNotEmpty) return img;
+    final ch = widget.channel;
+    if (ch != null) {
+      final img = ch.extraData['image'];
+      if (img is String && img.isNotEmpty) return img;
+    }
+    return _localImagePath;
+  }
+
+  ImageProvider? _imageProviderFor(String? pathOrUrl) {
+    if (pathOrUrl == null || pathOrUrl.isEmpty) return null;
+    if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) {
+      return NetworkImage(pathOrUrl);
+    }
+    final file = File(pathOrUrl);
+    if (file.existsSync()) return FileImage(file);
     return null;
   }
 
@@ -61,16 +141,29 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
 
     setState(() => _uploadingPhoto = true);
     try {
-      final bytes = await picked.readAsBytes();
-      final res = await widget.channel.sendImage(
-        AttachmentFile(
-          path: picked.path,
-          name: picked.name,
-          size: bytes.length,
-          bytes: bytes,
-        ),
-      );
-      await widget.channel.updatePartial(set: {'image': res.file});
+      final ch = widget.channel;
+      if (ch != null) {
+        final bytes = await picked.readAsBytes();
+        final res = await ch.sendImage(
+          AttachmentFile(
+            path: picked.path,
+            name: picked.name,
+            size: bytes.length,
+            bytes: bytes,
+          ),
+        );
+        await ch.updatePartial(set: {'image': res.file});
+      } else {
+        final prefs = await SharedPreferences.getInstance();
+        final metaRaw = prefs.getString('rokkha_local_group_meta_$_storageId');
+        final meta = metaRaw != null && metaRaw.isNotEmpty
+            ? Map<String, dynamic>.from(jsonDecode(metaRaw) as Map)
+            : <String, dynamic>{};
+        meta['image_path'] = picked.path;
+        await prefs.setString(
+            'rokkha_local_group_meta_$_storageId', jsonEncode(meta));
+        _localImagePath = picked.path;
+      }
       if (mounted) {
         setState(() => _uploadingPhoto = false);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -117,15 +210,29 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
     if (next == null || next.isEmpty || next == _title) return;
     try {
       if (widget.group != null && mounted) {
-        await context
-            .read<AppState>()
-            .familyChat
-            .updateGroup(widget.group!.id, name: next);
-        if (mounted) {
-          await context.read<AppState>().refreshFamilyAndChat();
-        }
+        try {
+          await context
+              .read<AppState>()
+              .familyChat
+              .updateGroup(widget.group!.id, name: next);
+          if (mounted) {
+            await context.read<AppState>().refreshFamilyAndChat();
+          }
+        } catch (_) {}
       }
-      await widget.channel.updatePartial(set: {'name': next});
+      final ch = widget.channel;
+      if (ch != null) {
+        await ch.updatePartial(set: {'name': next});
+      } else {
+        final prefs = await SharedPreferences.getInstance();
+        final metaRaw = prefs.getString('rokkha_local_group_meta_$_storageId');
+        final meta = metaRaw != null && metaRaw.isNotEmpty
+            ? Map<String, dynamic>.from(jsonDecode(metaRaw) as Map)
+            : <String, dynamic>{};
+        meta['name'] = next;
+        await prefs.setString(
+            'rokkha_local_group_meta_$_storageId', jsonEncode(meta));
+      }
       if (mounted) setState(() => _title = next);
     } catch (e) {
       if (!mounted) return;
@@ -174,7 +281,17 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
       updated[userId] = next;
     }
     try {
-      await widget.channel.updatePartial(set: {'rokkha_nicknames': updated});
+      final ch = widget.channel;
+      if (ch != null) {
+        await ch.updatePartial(set: {'rokkha_nicknames': updated});
+      } else {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(
+          'rokkha_local_nicknames_$_storageId',
+          jsonEncode(updated),
+        );
+        _localNicknames = updated;
+      }
       if (mounted) setState(() {});
     } catch (e) {
       if (!mounted) return;
@@ -232,7 +349,9 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
           children: [
             InteractiveViewer(
               child: Center(
-                child: Image.network(url, fit: BoxFit.contain),
+                child: (url.startsWith('http://') || url.startsWith('https://'))
+                    ? Image.network(url, fit: BoxFit.contain)
+                    : Image.file(File(url), fit: BoxFit.contain),
               ),
             ),
             Positioned(
@@ -255,8 +374,8 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
     final imageUrl = _groupImageUrl;
     final nicknames = _nicknames;
 
-    final messages = widget.channel.state?.messages ?? const <Message>[];
-    final sharedPhotos = <String>[];
+    final messages = widget.channel?.state?.messages ?? const <Message>[];
+    final sharedPhotos = <String>[..._localPhotos];
     for (final msg in messages.reversed) {
       if (msg.isDeleted) continue;
       for (final att in msg.attachments) {
@@ -270,7 +389,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
     }
 
     final pinnedMessages =
-        widget.channel.state?.pinnedMessages ?? const <Message>[];
+        widget.channel?.state?.pinnedMessages ?? const <Message>[];
 
     // Prefer FamilyGroup member list (includes roles), fallback to Stream members.
     final activeGroup = _group;
@@ -283,7 +402,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                   avatarUrl: m.avatarUrl,
                 ))
             .toList()
-        : (widget.channel.state?.members ?? const <Member>[])
+        : (widget.channel?.state?.members ?? const <Member>[])
             .map((m) => (
                   id: m.userId ?? '',
                   name: m.user?.name ?? m.userId ?? 'Member',
@@ -313,9 +432,8 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                     CircleAvatar(
                       radius: 44,
                       backgroundColor: RokkhaColors.brandSoft,
-                      backgroundImage:
-                          imageUrl != null ? NetworkImage(imageUrl) : null,
-                      child: imageUrl == null
+                      backgroundImage: _imageProviderFor(imageUrl),
+                      child: _imageProviderFor(imageUrl) == null
                           ? const Icon(
                               Icons.groups_rounded,
                               size: 42,
@@ -393,6 +511,45 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                     },
                   ),
               ],
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          // Messenger-style Chat Controls (Mute notifications)
+          Container(
+            decoration: BoxDecoration(
+              color: RokkhaColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: RokkhaColors.border),
+            ),
+            child: SwitchListTile(
+              secondary: Icon(
+                _muted
+                    ? Icons.notifications_off_outlined
+                    : Icons.notifications_active_outlined,
+                color: RokkhaColors.forestDeep,
+              ),
+              title: Text(
+                isBn ? 'নোটিফিকেশন মিউট করুন' : 'Mute Notifications',
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                isBn
+                    ? 'জরুরি SOS সতর্কতা সবসময় চালু থাকবে'
+                    : 'SOS alerts always bypass mute',
+                style: const TextStyle(fontSize: 11.5, color: RokkhaColors.muted),
+              ),
+              value: _muted,
+              activeThumbColor: RokkhaColors.brand,
+              onChanged: (v) async {
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setBool('rokkha_muted_group_$_storageId', v);
+                if (mounted) setState(() => _muted = v);
+              },
             ),
           ),
 
@@ -601,7 +758,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                         tooltip: 'Unpin',
                         icon: const Icon(Icons.close, size: 18),
                         onPressed: () async {
-                          await widget.channel.unpinMessage(pinnedMessages[i]);
+                          await widget.channel?.unpinMessage(pinnedMessages[i]);
                           if (mounted) setState(() {});
                         },
                       ),
@@ -656,14 +813,25 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
                   onTap: () => _openPhotoViewer(url),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: Image.network(
-                      url,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        color: RokkhaColors.brandSoft,
-                        child: const Icon(Icons.broken_image_outlined),
-                      ),
-                    ),
+                    child: (url.startsWith('http://') || url.startsWith('https://'))
+                        ? Image.network(
+                            url,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(
+                              color: RokkhaColors.brandSoft,
+                              child: const Icon(Icons.broken_image_outlined),
+                            ),
+                          )
+                        : Image.file(
+                            File(url),
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(
+                              color: RokkhaColors.brandSoft,
+                              child: const Icon(Icons.broken_image_outlined),
+                            ),
+                          ),
                   ),
                 );
               },

@@ -744,6 +744,32 @@ class AppState extends ChangeNotifier {
 
     if (_familyGroups.isEmpty) return;
     try {
+      final nowUtc = DateTime.now().toUtc();
+      final utcStr =
+          '${nowUtc.year}-${nowUtc.month.toString().padLeft(2, '0')}-${nowUtc.day.toString().padLeft(2, '0')} '
+          '${nowUtc.hour.toString().padLeft(2, '0')}:${nowUtc.minute.toString().padLeft(2, '0')} UTC';
+      double? lat = _currentUser?.lat;
+      double? lng = _currentUser?.lng;
+      String? areaLabel = _currentUser?.locationLabel;
+      for (final sos in _activeSosList) {
+        if (sos.userId == senderId) {
+          lat = sos.lat ?? lat;
+          lng = sos.lng ?? lng;
+          areaLabel = sos.locationLabel.isNotEmpty ? sos.locationLabel : areaLabel;
+          break;
+        }
+      }
+      final locLine = (lat != null && lng != null)
+          ? '${areaLabel ?? 'Unknown area'}\n(${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)})'
+          : (areaLabel ?? 'Unknown location');
+      final msgText = isSos
+          ? '🚨 EMERGENCY ALERT\n\n'
+              '$senderName has activated SOS and may need immediate help.\n\n'
+              'Last known location: $locLine\n\n'
+              'Time: $utcStr\n\n'
+              'Please contact them and provide assistance.'
+          : '✅ $senderName has marked themselves as safe. The emergency has been resolved.';
+
       final prefs = await SharedPreferences.getInstance();
       for (final g in _familyGroups) {
         final key = 'rokkha_local_chat_msgs_${g.streamChannelId}';
@@ -757,9 +783,10 @@ class AppState extends ChangeNotifier {
           'id': 'sos_${DateTime.now().millisecondsSinceEpoch}',
           'user_id': senderId,
           'user_name': senderName,
-          'text': isSos
-              ? '🚨 EMERGENCY SOS activated by $senderName'
-              : '✅ $senderName marked as safe. Emergency resolved.',
+          'event': isSos ? 'sos_activated' : 'sos_resolved',
+          'lat': ?lat,
+          'lng': ?lng,
+          'text': msgText,
           'created_at': DateTime.now().toIso8601String(),
         });
         await prefs.setString(key, jsonEncode(list));
