@@ -32,6 +32,7 @@ class _StartupSplashAndLoginOverlayState
   late final Animation<double> _brandReveal;
 
   _StartupPhase _phase = _StartupPhase.splash;
+  bool _hadAuthenticatedUser = false;
   bool _onboardingDone = false;
   bool _acceptedTerms = false;
   String _locationStatus = 'not_checked';
@@ -262,6 +263,13 @@ class _StartupSplashAndLoginOverlayState
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final isBn = state.isBn;
+
+    if (state.currentUser != null) {
+      _hadAuthenticatedUser = true;
+    } else if (_hadAuthenticatedUser && _phase == _StartupPhase.done) {
+      _hadAuthenticatedUser = false;
+      _phase = _StartupPhase.login;
+    }
 
     if (_phase == _StartupPhase.done ||
         (_phase == _StartupPhase.login &&

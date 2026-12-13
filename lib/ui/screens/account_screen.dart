@@ -251,6 +251,32 @@ class _AccountScreenState extends State<AccountScreen> {
                           : (isBn ? 'সাইন ইন করুন' : 'Sign In'),
                     ),
             ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _submitting
+                  ? null
+                  : () async {
+                      setState(() {
+                        _submitting = true;
+                        _error = null;
+                      });
+                      try {
+                        await context.read<AppState>().loginDemoRescuer();
+                        if (mounted) {
+                          Navigator.of(context).popUntil((r) => r.isFirst);
+                        }
+                      } catch (e) {
+                        if (mounted) {
+                          setState(() {
+                            _error = e.toString();
+                            _submitting = false;
+                          });
+                        }
+                      }
+                    },
+              icon: const Icon(Icons.health_and_safety_outlined, size: 18),
+              label: Text(isBn ? 'উদ্ধারকর্মী লগইন' : 'Rescue Login'),
+            ),
           ],
         ),
       ),
@@ -941,8 +967,10 @@ class _AccountScreenState extends State<AccountScreen> {
                     ],
                   ),
                 );
-                if (confirmed == true && context.mounted) {
+                if (confirmed == true && mounted) {
+                  final nav = Navigator.of(context);
                   await state.logout();
+                  nav.popUntil((route) => route.isFirst);
                 }
               },
             ),
