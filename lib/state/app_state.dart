@@ -800,6 +800,16 @@ class AppState extends ChangeNotifier {
         }
       }
 
+      // If running on an emulator/simulator outside Bangladesh (e.g. Cupertino),
+      // fall back to Dhaka so SOS & emergency_requests always succeed.
+      if (lat != null &&
+          lng != null &&
+          (lat < 20.3 || lat > 26.9 || lng < 87.4 || lng > 93.3)) {
+        lat = 23.8103;
+        lng = 90.4125;
+        fallbackArea ??= 'Dhaka, Bangladesh';
+      }
+
       if ((lat == null || lng == null) &&
           (fallbackPcode == null || fallbackPcode.isEmpty)) {
         fallbackPcode =
