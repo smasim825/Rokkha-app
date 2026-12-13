@@ -29,6 +29,17 @@ class HomeScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _sendOfflineSmsSos() async {
+    final uri = Uri(
+      scheme: 'sms',
+      path: '+8801775987849',
+      queryParameters: const {'body': 'SOS Rokkha Help Needed'},
+    );
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -400,8 +411,7 @@ class HomeScreen extends StatelessWidget {
 
           // ── 3. IMMEDIATE EMERGENCY ACCESS (Verified Hotlines) ──
           Padding(
-            padding: EdgeInsets.fromLTRB(
-                16, 12, 16, 76 + MediaQuery.of(context).padding.bottom),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -460,6 +470,100 @@ class HomeScreen extends StatelessWidget {
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
                             color: RokkhaColors.brand,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // ── 4. OFFLINE SMS SOS SUPPORT ──
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+                16, 12, 16, 76 + MediaQuery.of(context).padding.bottom),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: RokkhaColors.surface,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: RokkhaColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.sms_outlined,
+                          size: 16, color: RokkhaColors.dangerAccent),
+                      const SizedBox(width: 6),
+                      Text(
+                        isBn
+                            ? 'অফলাইন এসওএস সাপোর্ট (এসএমএস)'
+                            : 'OFFLINE SOS SUPPORT (SMS)',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                          color: RokkhaColors.forestDeep,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    isBn
+                        ? 'ইন্টারনেট না থাকলে এই নম্বরে এসএমএস করুন — আমরা আপনার বার্তাটি পেয়ে এসওএস হিসেবে গণনা করব:'
+                        : 'No internet? Message this Rokkha support number — we will receive your SMS and count it as an SOS:',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: RokkhaColors.muted,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: RokkhaColors.dangerSoft,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                                color: RokkhaColors.dangerAccent.withAlpha(70)),
+                          ),
+                          child: const Text(
+                            '+880 1775-987849',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: RokkhaColors.dangerAccent,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: RokkhaColors.forestDeep,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 11),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: _sendOfflineSmsSos,
+                        icon: const Icon(Icons.message_outlined, size: 16),
+                        label: Text(
+                          isBn ? 'এসএমএস করুন' : 'Send SMS',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
