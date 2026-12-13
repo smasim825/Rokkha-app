@@ -355,6 +355,7 @@ class RescuerMissionsScreen extends StatelessWidget {
 
           // B. Team Status Overview (4 compact cards)
           GridView.count(
+            padding: EdgeInsets.zero,
             crossAxisCount: 2,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -399,49 +400,13 @@ class RescuerMissionsScreen extends StatelessWidget {
 
           // Live Centralized Emergency Requests (Next.js moderator-api)
           const SizedBox(height: 16),
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Assigned Emergency Requests',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF263B32),
-                  ),
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEDEBE2),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  appState.currentUser?.teamName ?? 'Rescue Team Alpha',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF263B32),
-                  ),
-                ),
-              ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: 'Refresh assigned requests',
-                onPressed: appState.isTeamRequestsLoading
-                    ? null
-                    : () => appState.fetchTeamEmergencyRequests(),
-                icon: appState.isTeamRequestsLoading
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh_rounded, size: 20),
-              ),
-            ],
+          const Text(
+            'Assigned Emergency Requests',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF263B32),
+            ),
           ),
           const SizedBox(height: 8),
           if (appState.teamEmergencyRequests.isEmpty)
@@ -452,47 +417,21 @@ class RescuerMissionsScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: const Color(0xFFE5CEAA)),
               ),
-              child: Row(
+              child: const Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.assignment_late_outlined,
                     color: Color(0xFFC69A50),
-                    size: 26,
+                    size: 28,
                   ),
-                  const SizedBox(width: 10),
-                  const Expanded(
+                  SizedBox(width: 12),
+                  Expanded(
                     child: Text(
-                      'No assigned emergency requests for this team yet. Tap Refresh after the moderator assigns one.',
+                      'No assigned emergency requests for this team yet. Tap the Refresh button below after the moderator assigns one.',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 12.5,
                         color: Color(0xFF56645D),
                         fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    onPressed: appState.isTeamRequestsLoading
-                        ? null
-                        : () => appState.fetchTeamEmergencyRequests(),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF263B32),
-                      side: const BorderSide(color: Color(0xFFD5D2C7)),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    icon: const Icon(Icons.refresh_rounded, size: 15),
-                    label: const Text(
-                      'Refresh',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -904,8 +843,8 @@ class _StatMiniCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 19, color: accentColor),
-              const SizedBox(width: 8),
+              Icon(icon, size: 24, color: accentColor),
+              const SizedBox(width: 9),
               Expanded(
                 child: Text(
                   value,
