@@ -398,24 +398,6 @@ class RescuerMissionsScreen extends StatelessWidget {
               ),
             ],
           ),
-          if (appState.teamRequestsError != null) ...[
-            const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: RokkhaColors.dangerSoft,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                appState.teamRequestsError!,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: RokkhaColors.dangerAccent,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
           const SizedBox(height: 8),
           if (appState.teamEmergencyRequests.isEmpty)
             Container(

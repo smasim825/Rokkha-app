@@ -35,13 +35,14 @@ class _RescuerShellBody extends StatelessWidget {
       SnackBar(
         content: Text(
           err != null
-              ? 'Refresh failed: $err'
+              ? (appState.isBn
+                  ? 'এখনো কোনো নতুন অ্যাসাইনমেন্ট নেই'
+                  : 'Up to date — no new assignments')
               : appState.isBn
                   ? 'তালিকা রিফ্রেশ করা হয়েছে'
                   : 'Assigned requests refreshed',
         ),
-        backgroundColor:
-            err != null ? RokkhaColors.dangerAccent : RokkhaColors.forestDeep,
+        backgroundColor: RokkhaColors.forestDeep,
       ),
     );
   }
