@@ -452,6 +452,13 @@ class RescuerMissionsScreen extends StatelessWidget {
                 onUpdateStatus: (nextStatus) async {
                   try {
                     await appState.updateTeamRequestStatus(req.id, nextStatus);
+                    if (nextStatus == 'in_progress' && context.mounted) {
+                      demo.openMapForTarget(
+                        lat: req.location.latitude,
+                        lng: req.location.longitude,
+                        label: req.location.address,
+                      );
+                    }
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(

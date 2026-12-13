@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/rokkha_theme.dart';
+import '../../../data/services/optimal_route_engine.dart';
 import '../models/ops_map_marker.dart';
 import '../services/rescuer_demo_controller.dart';
 
@@ -20,452 +19,611 @@ class RescuerOperationsMapScreen extends StatefulWidget {
 class _RescuerOperationsMapScreenState
     extends State<RescuerOperationsMapScreen> {
   final MapController _mapController = MapController();
-  bool _showStreetTiles = true;
 
-  void _recenterOnMission(RescuerDemoController demo) {
-    final m = demo.activeMission;
-    if (m != null) {
-      _mapController.move(LatLng(m.lat, m.lng), 13.5);
-    } else {
-      _mapController.move(LatLng(demo.teamLat, demo.teamLng), 13.5);
+  RouteStrategy _strategy = RouteStrategy.leastRisk;
+  double _extraWaterDepthM = 0.0;
+  bool _blockFloodedRoads = false;
+  bool _blockHighRisk = false;
+  bool _allowBoats = true;
+
+  List<RouteOption> _routes = const [];
+  int _selectedRouteIdx = 0;
+  bool _loadingRoutes = false;
+  String? _lastQueryKey;
+
+  void _scheduleRouteFetch(RescuerDemoController demo) {
+    final tLat = demo.targetLat ?? 25.0752;
+    final tLng = demo.targetLng ?? 91.4112;
+    final tLabel = demo.targetLabel ?? 'Victim Group';
+    final key =
+        '${demo.teamLat.toStringAsFixed(4)},${demo.teamLng.toStringAsFixed(4)}|'
+        '${tLat.toStringAsFixed(4)},${tLng.toStringAsFixed(4)}|'
+        '${_strategy.name}|$_extraWaterDepthM|$_blockFloodedRoads|$_blockHighRisk|$_allowBoats';
+    if (key == _lastQueryKey) return;
+    _lastQueryKey = key;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _fetchRoutes(
+          originLat: demo.teamLat,
+          originLng: demo.teamLng,
+          targetLat: tLat,
+          targetLng: tLng,
+          targetLabel: tLabel,
+        );
+      }
+    });
+  }
+
+  Future<void> _fetchRoutes({
+    required double originLat,
+    required double originLng,
+    required double targetLat,
+    required double targetLng,
+    required String targetLabel,
+  }) async {
+    setState(() => _loadingRoutes = true);
+    try {
+      final conditions = RouteConditions(
+        extraWaterDepthM: _extraWaterDepthM,
+        blockFloodedRoads: _blockFloodedRoads,
+        blockHighRiskSegments: _blockHighRisk,
+        allowBoats: _allowBoats,
+      );
+      final found = await OptimalRouteEngine.fetchRealRoadRoutes(
+        originLat: originLat,
+        originLng: originLng,
+        shelterLat: targetLat,
+        shelterLng: targetLng,
+        shelterName: targetLabel,
+        strategy: _strategy,
+        conditions: conditions,
+      );
+      if (!mounted) return;
+      setState(() {
+        _routes = found.take(6).toList();
+        _selectedRouteIdx = 0;
+        _loadingRoutes = false;
+      });
+      if (_routes.isNotEmpty) {
+        final midLat = (originLat + targetLat) / 2;
+        final midLng = (originLng + targetLng) / 2;
+        _mapController.move(LatLng(midLat, midLng), 13.3);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingRoutes = false);
     }
   }
 
-  Future<void> _openExternalDirections(double lat, double lng) async {
-    final uri = Uri.parse(
-      'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving',
-    );
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
-
-  void _openMarkerSheet(
-    BuildContext context,
-    OpsMapMarker marker,
-    RescuerDemoController demo,
-  ) {
-    final isHazard = marker.kind == OpsMarkerKind.floodedRoad ||
-        marker.kind == OpsMarkerKind.blockedRoad;
-
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: const Color(0xFFFAFAF7),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    _iconForKind(marker.kind),
-                    color: _colorForKind(marker.kind),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      marker.title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF263B32),
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                marker.location,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF56645D),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  Chip(label: Text('Severity: ${marker.severity}')),
-                  Chip(label: Text('Reported: ${marker.reportedTime}')),
-                  if (marker.victimCount != null)
-                    Chip(label: Text('${marker.victimCount} victims')),
-                  if (marker.assignmentStatus != null)
-                    Chip(label: Text(marker.assignmentStatus!)),
-                  if (isHazard && marker.verificationStatus != null)
-                    Chip(label: Text('Status: ${marker.verificationStatus}')),
-                  if (marker.capacityLabel != null)
-                    Chip(label: Text(marker.capacityLabel!)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF263B32),
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    _openExternalDirections(marker.lat, marker.lng);
-                  },
-                  icon: const Icon(Icons.directions_outlined, size: 18),
-                  label: const Text('Navigate to Location'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Color _colorForKind(OpsMarkerKind kind) => switch (kind) {
-        OpsMarkerKind.sos => RokkhaColors.dangerAccent,
-        OpsMarkerKind.victimGroup => const Color(0xFFD97706),
-        OpsMarkerKind.floodedRoad => const Color(0xFF2563EB),
-        OpsMarkerKind.blockedRoad => const Color(0xFFB91C1C),
-        OpsMarkerKind.shelter => const Color(0xFF27966B),
-        OpsMarkerKind.otherTeam => const Color(0xFF263B32),
-      };
-
-  IconData _iconForKind(OpsMarkerKind kind) => switch (kind) {
-        OpsMarkerKind.sos => Icons.sos_rounded,
-        OpsMarkerKind.victimGroup => Icons.groups_rounded,
-        OpsMarkerKind.floodedRoad => Icons.water_rounded,
-        OpsMarkerKind.blockedRoad => Icons.block_rounded,
-        OpsMarkerKind.shelter => Icons.night_shelter_rounded,
-        OpsMarkerKind.otherTeam => Icons.health_and_safety_rounded,
+  String _modeLabel(String mode) => switch (mode) {
+        '4x4' => '4×4 Vehicle',
+        'rescue_truck' => 'Rescue Truck',
+        'boat' => 'Rescue Boat',
+        'walk' => 'On Foot',
+        'rickshaw' => 'Rickshaw',
+        _ => mode,
       };
 
   @override
   Widget build(BuildContext context) {
     final demo = context.watch<RescuerDemoController>();
-    final active = demo.activeMission;
-    final route = active == null
-        ? null
-        : (demo.useSafestRoute ? active.safestRoute : active.shortestRoute) ??
-            active.safestRoute ??
-            active.shortestRoute;
-    final visibleMarkers = demo.markers
-        .where((m) => demo.enabledFilters.contains(m.kind))
+    _scheduleRouteFetch(demo);
+
+    final targetLat = demo.targetLat ?? 25.0752;
+    final targetLng = demo.targetLng ?? 91.4112;
+    final targetLabel =
+        demo.targetLabel ?? 'Sunamganj Sadar — Surma Ward 4';
+    final isLeastRisk = _strategy == RouteStrategy.leastRisk;
+    final primaryColor =
+        isLeastRisk ? const Color(0xFF27966B) : const Color(0xFFD49A36);
+
+    final victimMarkers = demo.markers
+        .where((m) =>
+            m.kind == OpsMarkerKind.sos || m.kind == OpsMarkerKind.victimGroup)
         .toList();
 
-    final filterSpecs = const [
-      (kind: OpsMarkerKind.sos, label: 'SOS'),
-      (kind: OpsMarkerKind.victimGroup, label: 'Victims'),
-      (kind: OpsMarkerKind.floodedRoad, label: 'Flooded Roads'),
-      (kind: OpsMarkerKind.blockedRoad, label: 'Blocked Roads'),
-      (kind: OpsMarkerKind.shelter, label: 'Shelters'),
-      (kind: OpsMarkerKind.otherTeam, label: 'Teams'),
-    ];
-
-    return Stack(
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 108),
       children: [
-        FlutterMap(
-          mapController: _mapController,
-          options: MapOptions(
-            initialCenter: LatLng(demo.teamLat, demo.teamLng),
-            initialZoom: 13.0,
-            minZoom: 6.0,
-            maxZoom: 18.0,
-            backgroundColor: const Color(0xFFFAFAF7),
+        // 1. Best Distance vs Least Risk Level (matching Victim Best Route UI)
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE7E4DA)),
           ),
-          children: [
-            if (_showStreetTiles)
-              TileLayer(
-                urlTemplate:
-                    'https://mt1.google.com/vt/lyrs=m&hl=en&x={x}&y={y}&z={z}',
-                userAgentPackageName: 'com.rokkha.rokkha_mobile',
-              ),
-            if (active?.safestRoute != null && active?.shortestRoute != null)
-              PolylineLayer(
-                polylines: [
-                  if (active!.shortestRoute != null)
-                    Polyline(
-                      points: active.shortestRoute!.points,
-                      color: const Color(0xFFC69A50)
-                          .withAlpha(demo.useSafestRoute ? 130 : 255),
-                      strokeWidth: demo.useSafestRoute ? 3.5 : 5.5,
-                    ),
-                  if (active.safestRoute != null)
-                    Polyline(
-                      points: active.safestRoute!.points,
-                      color: const Color(0xFF27966B)
-                          .withAlpha(demo.useSafestRoute ? 255 : 130),
-                      strokeWidth: demo.useSafestRoute ? 5.5 : 3.5,
-                    ),
-                ],
-              ),
-            MarkerLayer(
-              markers: [
-                for (final m in visibleMarkers)
-                  Marker(
-                    point: LatLng(m.lat, m.lng),
-                    width: 40,
-                    height: 40,
-                    child: GestureDetector(
-                      onTap: () => _openMarkerSheet(context, m, demo),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: _colorForKind(m.kind),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
-                        ),
-                        child: Icon(
-                          _iconForKind(m.kind),
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                  ),
-                // Current Rescue Team Simulated GPS Marker
-                Marker(
-                  point: LatLng(demo.teamLat, demo.teamLng),
-                  width: 48,
-                  height: 48,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF263B32),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 2.5),
-                    ),
-                    child: const Icon(
-                      Icons.navigation_rounded,
-                      color: Color(0xFF7CE8B5),
-                      size: 24,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-
-        // Top Filter Chips Bar
-        Positioned(
-          top: 10,
-          left: 10,
-          right: 10,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final f in filterSpecs)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: FilterChip(
-                      label: Text(
-                        f.label,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: demo.enabledFilters.contains(f.kind)
-                              ? Colors.white
-                              : const Color(0xFF263B32),
-                        ),
-                      ),
-                      selected: demo.enabledFilters.contains(f.kind),
-                      selectedColor: const Color(0xFF263B32),
-                      backgroundColor: const Color(0xFFFAFAF7),
-                      checkmarkColor: Colors.white,
-                      onSelected: (_) => demo.toggleFilter(f.kind),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-
-        // Floating Map Controls
-        Positioned(
-          right: 12,
-          bottom: route != null ? 248 : 174,
-          child: Column(
+          child: Row(
             children: [
-              _MapRoundButton(
-                icon: Icons.my_location_rounded,
-                tooltip: 'My Team GPS',
-                onTap: () => _mapController.move(
-                  LatLng(demo.teamLat, demo.teamLng),
-                  14.5,
+              Expanded(
+                child: _StrategyTabButton(
+                  icon: Icons.straighten_rounded,
+                  label: 'Best Distance',
+                  selected: _strategy == RouteStrategy.shortestDistance,
+                  onTap: () {
+                    setState(() {
+                      _strategy = RouteStrategy.shortestDistance;
+                      _lastQueryKey = null;
+                    });
+                  },
                 ),
               ),
-              const SizedBox(height: 8),
-              _MapRoundButton(
-                icon: Icons.add,
-                tooltip: 'Zoom in',
-                onTap: () => _mapController.move(
-                  _mapController.camera.center,
-                  (_mapController.camera.zoom + 1).clamp(6.0, 18.0),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _StrategyTabButton(
+                  icon: Icons.verified_user_outlined,
+                  label: 'Least Risk Level',
+                  selected: _strategy == RouteStrategy.leastRisk,
+                  onTap: () {
+                    setState(() {
+                      _strategy = RouteStrategy.leastRisk;
+                      _lastQueryKey = null;
+                    });
+                  },
                 ),
-              ),
-              const SizedBox(height: 8),
-              _MapRoundButton(
-                icon: Icons.remove,
-                tooltip: 'Zoom out',
-                onTap: () => _mapController.move(
-                  _mapController.camera.center,
-                  (_mapController.camera.zoom - 1).clamp(6.0, 18.0),
-                ),
-              ),
-              const SizedBox(height: 8),
-              _MapRoundButton(
-                icon: Icons.layers_outlined,
-                tooltip: 'Toggle map tiles',
-                onTap: () =>
-                    setState(() => _showStreetTiles = !_showStreetTiles),
-              ),
-              const SizedBox(height: 8),
-              _MapRoundButton(
-                icon: Icons.center_focus_strong_outlined,
-                tooltip: 'Recenter on Mission',
-                onTap: () => _recenterOnMission(demo),
               ),
             ],
           ),
         ),
 
-        // Bottom Mission Route & Simulated GPS Panel
-        Positioned(
-          left: 12,
-          right: 12,
-          bottom: 98,
+        const SizedBox(height: 10),
+
+        // 2. Interactive Google-style Map Card showing Rescuer -> Victim Group paths
+        ClipRRect(
+          borderRadius: BorderRadius.circular(16),
           child: Container(
-            padding: const EdgeInsets.all(12),
+            height: 320,
             decoration: BoxDecoration(
-              color: const Color(0xFFFAFAF7),
+              border: Border.all(color: const Color(0xFFE7E4DA)),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFEDEBE2), width: 1.5),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Stack(
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.gps_fixed,
-                        size: 15, color: Color(0xFF263B32)),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Team GPS (±${demo.gpsAccuracyM.toStringAsFixed(1)}m) • '
-                        '${DateFormat('HH:mm:ss').format(demo.lastGpsUpdate)}',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF263B32),
-                        ),
-                      ),
+                FlutterMap(
+                  mapController: _mapController,
+                  options: MapOptions(
+                    initialCenter: LatLng(
+                      (demo.teamLat + targetLat) / 2,
+                      (demo.teamLng + targetLng) / 2,
                     ),
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                      onPressed: demo.toggleGpsSimulation,
-                      child: Text(
-                        demo.gpsSimulationEnabled ? 'Stop GPS Sim' : 'Sim GPS',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF263B32),
+                    initialZoom: 13.3,
+                    minZoom: 6.0,
+                    maxZoom: 18.0,
+                  ),
+                  children: [
+                    TileLayer(
+                      urlTemplate:
+                          'https://mt1.google.com/vt/lyrs=m&hl=en&x={x}&y={y}&z={z}',
+                      userAgentPackageName: 'com.rokkha.rokkha_mobile',
+                    ),
+                    // Up to 6 mixed paths between Rescuer and Victim Group
+                    PolylineLayer(
+                      polylines: [
+                        for (int i = 0; i < _routes.length; i++)
+                          if (i != _selectedRouteIdx)
+                            Polyline(
+                              points: _routes[i]
+                                  .polylinePoints
+                                  .map((p) => LatLng(p.lat, p.lng))
+                                  .toList(),
+                              color: const Color(0xFF78958A).withAlpha(115),
+                              strokeWidth: 3.0,
+                            ),
+                        if (_routes.isNotEmpty &&
+                            _selectedRouteIdx < _routes.length)
+                          Polyline(
+                            points: _routes[_selectedRouteIdx]
+                                .polylinePoints
+                                .map((p) => LatLng(p.lat, p.lng))
+                                .toList(),
+                            color: primaryColor,
+                            strokeWidth: 5.0,
+                          ),
+                      ],
+                    ),
+                    MarkerLayer(
+                      markers: [
+                        for (final vm in victimMarkers)
+                          Marker(
+                            point: LatLng(vm.lat, vm.lng),
+                            width: 34,
+                            height: 34,
+                            child: GestureDetector(
+                              onTap: () => demo.openMapForTarget(
+                                lat: vm.lat,
+                                lng: vm.lng,
+                                label: vm.location,
+                              ),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: const Color(0xFF263B32),
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.groups_rounded,
+                                  size: 18,
+                                  color: Color(0xFF263B32),
+                                ),
+                              ),
+                            ),
+                          ),
+                        // Active Victim Group Target Marker (Red pin like Victim shelter pin)
+                        Marker(
+                          point: LatLng(targetLat, targetLng),
+                          width: 38,
+                          height: 38,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: RokkhaColors.dangerAccent,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                            ),
+                            child: const Icon(
+                              Icons.sos_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
                         ),
-                      ),
+                        // Rescuer Team Marker (Dark green target pin)
+                        Marker(
+                          point: LatLng(demo.teamLat, demo.teamLng),
+                          width: 36,
+                          height: 36,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF263B32),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                            ),
+                            child: const Icon(
+                              Icons.my_location_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                if (route != null) ...[
-                  const Divider(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ChoiceChip(
-                          label: const Text('Safest Route'),
-                          selected: demo.useSafestRoute,
-                          selectedColor: const Color(0xFF27966B),
-                          labelStyle: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: demo.useSafestRoute
-                                ? Colors.white
-                                : const Color(0xFF263B32),
-                          ),
-                          onSelected: (_) =>
-                              demo.setRoutePreference(safest: true),
+                // Top destination label pill inside map (matching Victim map)
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  right: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withAlpha(240),
+                      borderRadius: BorderRadius.circular(999),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x18000000),
+                          blurRadius: 6,
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ChoiceChip(
-                          label: const Text('Shortest Route'),
-                          selected: !demo.useSafestRoute,
-                          selectedColor: const Color(0xFFC69A50),
-                          labelStyle: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: !demo.useSafestRoute
-                                ? Colors.white
-                                : const Color(0xFF263B32),
-                          ),
-                          onSelected: (_) =>
-                              demo.setRoutePreference(safest: false),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.sos_rounded,
+                          size: 15,
+                          color: RokkhaColors.dangerAccent,
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Demo Route: ${route.distanceKm} km • ${route.etaMinutes} min • Risk: ${route.riskLevel}',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF263B32),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            targetLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF263B32),
+                            ),
+                          ),
+                        ),
+                        if (_loadingRoutes)
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ],
             ),
           ),
         ),
+
+        const SizedBox(height: 12),
+
+        // 3. Modify Paths by Water & Road Situation (exact Victim Best Route panel)
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE7E4DA)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Modify Paths by Water & Road Situation',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF263B32),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _ConditionChip(
+                    icon: Icons.water_drop_outlined,
+                    label: 'Normal',
+                    selected: _extraWaterDepthM == 0.0,
+                    onTap: () => setState(() {
+                      _extraWaterDepthM = 0.0;
+                      _lastQueryKey = null;
+                    }),
+                  ),
+                  _ConditionChip(
+                    icon: Icons.waves_rounded,
+                    label: 'Knee (0.3m)',
+                    selected: _extraWaterDepthM == 0.3,
+                    onTap: () => setState(() {
+                      _extraWaterDepthM = 0.3;
+                      _lastQueryKey = null;
+                    }),
+                  ),
+                  _ConditionChip(
+                    icon: Icons.house_siding_rounded,
+                    label: 'Deep (0.7m)',
+                    selected: _extraWaterDepthM == 0.7,
+                    onTap: () => setState(() {
+                      _extraWaterDepthM = 0.7;
+                      _lastQueryKey = null;
+                    }),
+                  ),
+                  _ConditionChip(
+                    icon: Icons.block_rounded,
+                    label: 'No Flooded',
+                    selected: _blockFloodedRoads,
+                    onTap: () => setState(() {
+                      _blockFloodedRoads = !_blockFloodedRoads;
+                      _lastQueryKey = null;
+                    }),
+                  ),
+                  _ConditionChip(
+                    icon: Icons.warning_amber_rounded,
+                    label: 'No High Risk',
+                    selected: _blockHighRisk,
+                    onTap: () => setState(() {
+                      _blockHighRisk = !_blockHighRisk;
+                      _lastQueryKey = null;
+                    }),
+                  ),
+                  _ConditionChip(
+                    icon: Icons.directions_boat_outlined,
+                    label: _allowBoats ? 'Boats On' : 'Boats Off',
+                    selected: _allowBoats,
+                    onTap: () => setState(() {
+                      _allowBoats = !_allowBoats;
+                      _lastQueryKey = null;
+                    }),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        // 4. Up to 6 Mixed Path Suggestions
+        Text(
+          'Suggested Paths (${_routes.length} of 6 max)',
+          style: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF263B32),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (_routes.isEmpty && !_loadingRoutes)
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFAF2E4),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE5CEAA)),
+            ),
+            child: const Text(
+              'No routes match the current road/water filters. Try turning off "No Flooded" or enabling "Boats On".',
+              style: TextStyle(fontSize: 12.5, color: Color(0xFF56645D)),
+            ),
+          )
+        else
+          for (int i = 0; i < _routes.length; i++)
+            GestureDetector(
+              onTap: () => setState(() => _selectedRouteIdx = i),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: i == _selectedRouteIdx
+                        ? primaryColor
+                        : const Color(0xFFE7E4DA),
+                    width: i == _selectedRouteIdx ? 1.8 : 1.0,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      i == _selectedRouteIdx
+                          ? Icons.verified_user_rounded
+                          : Icons.alt_route_rounded,
+                      color: i == _selectedRouteIdx
+                          ? primaryColor
+                          : const Color(0xFF78958A),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$targetLabel (${_routes[i].totalKm.toStringAsFixed(2)} km • ${_routes[i].totalMinutes} min)',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF263B32),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${_routes[i].riskLabel} (score ${_routes[i].totalRisk.toStringAsFixed(1)}) • ${_routes[i].edges.map((e) => _modeLabel(e.mode)).join(' → ')}',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Color(0xFF56645D),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
       ],
     );
   }
 }
 
-class _MapRoundButton extends StatelessWidget {
-  const _MapRoundButton({
+class _StrategyTabButton extends StatelessWidget {
+  const _StrategyTabButton({
     required this.icon,
-    required this.tooltip,
+    required this.label,
+    required this.selected,
     required this.onTap,
   });
 
   final IconData icon;
-  final String tooltip;
+  final String label;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xFFFAFAF7),
-      shape: const CircleBorder(),
-      elevation: 2,
-      child: IconButton(
-        tooltip: tooltip,
-        onPressed: onTap,
-        icon: Icon(icon, color: const Color(0xFF263B32), size: 20),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF263B32) : const Color(0xFFF6F4EE),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? Colors.white : const Color(0xFF263B32),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: selected ? Colors.white : const Color(0xFF263B32),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ConditionChip extends StatelessWidget {
+  const _ConditionChip({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFEAF4EF) : const Color(0xFFF6F4EE),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected
+                ? const Color(0xFF27966B)
+                : const Color(0xFFE0DDD2),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 15,
+              color: selected
+                  ? const Color(0xFF263B32)
+                  : const Color(0xFF56645D),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: selected
+                    ? const Color(0xFF263B32)
+                    : const Color(0xFF56645D),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

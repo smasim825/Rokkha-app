@@ -77,6 +77,26 @@ class RescuerDemoController extends ChangeNotifier {
   String? _statusMessage;
   String? get statusMessage => _statusMessage;
 
+  double? _customTargetLat;
+  double? _customTargetLng;
+  String? _customTargetLabel;
+
+  double? get targetLat => _customTargetLat ?? _activeMission?.lat;
+  double? get targetLng => _customTargetLng ?? _activeMission?.lng;
+  String? get targetLabel => _customTargetLabel ?? _activeMission?.locationName;
+
+  void openMapForTarget({
+    required double lat,
+    required double lng,
+    required String label,
+  }) {
+    _customTargetLat = lat;
+    _customTargetLng = lng;
+    _customTargetLabel = label;
+    _tabIndex = 1;
+    notifyListeners();
+  }
+
   void clearStatusMessage() {
     _statusMessage = null;
   }
@@ -168,6 +188,10 @@ class RescuerDemoController extends ChangeNotifier {
       _activeMission =
           _activeMission!.copyWith(status: DemoMissionStatus.accepted);
       _team = _team.copyWith(status: TeamOperationalStatus.busy);
+      _customTargetLat = _activeMission!.lat;
+      _customTargetLng = _activeMission!.lng;
+      _customTargetLabel = _activeMission!.locationName;
+      _tabIndex = 1; // Open Map with path immediately after accepting
       notifyListeners();
       return;
     }
@@ -183,6 +207,10 @@ class RescuerDemoController extends ChangeNotifier {
       final picked = _incomingMissions.removeAt(idx);
       _activeMission = picked.copyWith(status: DemoMissionStatus.accepted);
       _team = _team.copyWith(status: TeamOperationalStatus.busy);
+      _customTargetLat = _activeMission!.lat;
+      _customTargetLng = _activeMission!.lng;
+      _customTargetLabel = _activeMission!.locationName;
+      _tabIndex = 1; // Open Map with path immediately after accepting
       _statusMessage = 'Accepted mission ${picked.missionId}.';
       notifyListeners();
     }
