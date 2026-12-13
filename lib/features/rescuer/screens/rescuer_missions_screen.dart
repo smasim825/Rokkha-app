@@ -409,97 +409,112 @@ class RescuerMissionsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          if (appState.teamEmergencyRequests.isEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFAF2E4),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE5CEAA)),
-              ),
-              child: const Row(
-                children: [
-                  Icon(
-                    Icons.assignment_late_outlined,
-                    color: Color(0xFFC69A50),
-                    size: 28,
+          Builder(
+            builder: (context) {
+              final activeTeamRequests = appState.teamEmergencyRequests
+                  .where((r) => r.status != 'completed')
+                  .toList();
+              if (activeTeamRequests.isEmpty) {
+                return Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFAF2E4),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE5CEAA)),
                   ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'No assigned emergency requests for this team yet. Tap the Refresh button below after the moderator assigns one.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: Color(0xFF56645D),
-                        fontWeight: FontWeight.w500,
+                  child: const Row(
+                    children: [
+                      Icon(
+                        Icons.assignment_late_outlined,
+                        color: Color(0xFFC69A50),
+                        size: 28,
                       ),
-                    ),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'No assigned emergency requests for this team yet. Tap the Refresh button below after the moderator assigns one.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xFF56645D),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
+                );
+              }
+              return Column(
+                children: [
+                  for (final req in activeTeamRequests)
+                    _CentralEmergencyRequestCard(
+                      request: req,
+                      busy: appState.isTeamRequestsLoading,
+                      onOpenMaps: () async {
+                        final uri = Uri.parse(
+                          'https://www.google.com/maps/search/?api=1&query=${req.location.latitude},${req.location.longitude}',
+                        );
+                        await launchUrl(uri,
+                            mode: LaunchMode.externalApplication);
+                      },
+                      onUpdateStatus: (nextStatus) async {
+                        try {
+                          await appState.updateTeamRequestStatus(
+                              req.id, nextStatus);
+                          if (nextStatus == 'in_progress' && context.mounted) {
+                            demo.openMapForTarget(
+                              lat: req.location.latitude,
+                              lng: req.location.longitude,
+                              label: req.location.address,
+                            );
+                          }
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Updated status to $nextStatus'),
+                                backgroundColor: const Color(0xFF263B32),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Update failed: $e'),
+                                backgroundColor: RokkhaColors.dangerAccent,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                      onRelease: () async {
+                        try {
+                          await appState.releaseTeamRequest(req.id);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content:
+                                    Text('Request released back to moderator'),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Release failed: $e'),
+                                backgroundColor: RokkhaColors.dangerAccent,
+                              ),
+                            );
+                          }
+                        }
+                      },
+                    ),
                 ],
-              ),
-            )
-          else
-            for (final req in appState.teamEmergencyRequests)
-              _CentralEmergencyRequestCard(
-                request: req,
-                busy: appState.isTeamRequestsLoading,
-                onOpenMaps: () async {
-                  final uri = Uri.parse(
-                    'https://www.google.com/maps/search/?api=1&query=${req.location.latitude},${req.location.longitude}',
-                  );
-                  await launchUrl(uri, mode: LaunchMode.externalApplication);
-                },
-                onUpdateStatus: (nextStatus) async {
-                  try {
-                    await appState.updateTeamRequestStatus(req.id, nextStatus);
-                    if (nextStatus == 'in_progress' && context.mounted) {
-                      demo.openMapForTarget(
-                        lat: req.location.latitude,
-                        lng: req.location.longitude,
-                        label: req.location.address,
-                      );
-                    }
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Updated status to $nextStatus'),
-                          backgroundColor: const Color(0xFF263B32),
-                        ),
-                      );
-                    }
-                  } catch (e) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Update failed: $e'),
-                          backgroundColor: RokkhaColors.dangerAccent,
-                        ),
-                      );
-                    }
-                  }
-                },
-                onRelease: () async {
-                  try {
-                    await appState.releaseTeamRequest(req.id);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Request released back to moderator'),
-                        ),
-                      );
-                    }
-                  } catch (e) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Release failed: $e'),
-                          backgroundColor: RokkhaColors.dangerAccent,
-                        ),
-                      );
-                    }
-                  }
-                },
-              ),
+              );
+            },
+          ),
 
           // Live Backend Assignments (if moderator assigned one on website)
           if (liveActive.isNotEmpty) ...[
@@ -556,7 +571,7 @@ class RescuerMissionsScreen extends StatelessWidget {
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'No active demo mission right now. Accept an incoming assignment below to start.',
+                      'No active mission right now.',
                       style: TextStyle(
                         fontSize: 13,
                         color: Color(0xFF56645D),
@@ -576,152 +591,6 @@ class RescuerMissionsScreen extends StatelessWidget {
               onMarkArrived: () => demo.markArrived(active.missionId),
               onComplete: () => _showCompleteDialog(context, demo, active),
             ),
-
-          const SizedBox(height: 18),
-
-          // F. Incoming Assignments
-          Row(
-            children: [
-              const Text(
-                'Incoming Assignments',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF263B32),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEDEBE2),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '${demo.incomingMissions.length}',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF263B32),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (demo.incomingMissions.isEmpty)
-            const Text(
-              'No pending incoming requests.',
-              style: TextStyle(fontSize: 13, color: Color(0xFF78958A)),
-            )
-          else
-            for (final inc in demo.incomingMissions) ...[
-              Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFAFAF7),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFEDEBE2), width: 1.3),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: inc.severity == 'Critical'
-                                ? RokkhaColors.dangerSoft
-                                : const Color(0xFFFFF3DC),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            inc.severity.toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              color: inc.severity == 'Critical'
-                                  ? RokkhaColors.dangerAccent
-                                  : const Color(0xFF9A6400),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          inc.missionId,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12,
-                            color: Color(0xFF78958A),
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          '${inc.distanceKm} km',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12.5,
-                            color: Color(0xFF263B32),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      inc.locationName,
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF263B32),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${inc.victimCount} victims (${inc.vulnerableCount} vulnerable) • ${inc.requiredCapabilities.join(', ')}',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: Color(0xFF56645D),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () =>
-                                _showRejectDialog(context, demo, inc),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: RokkhaColors.dangerAccent,
-                              side: const BorderSide(
-                                color: RokkhaColors.dangerAccent,
-                              ),
-                            ),
-                            child: const Text('Reject'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          flex: 2,
-                          child: ElevatedButton(
-                            onPressed: () => demo.acceptMission(inc.missionId),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF263B32),
-                              foregroundColor: Colors.white,
-                            ),
-                            child: const Text('Accept Assignment'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
 
           const SizedBox(height: 14),
 
