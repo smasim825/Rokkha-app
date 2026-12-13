@@ -98,19 +98,37 @@ class RescuerTopBar extends StatelessWidget implements PreferredSizeWidget {
           child: InkWell(
             onTap: () => _openProfileSheet(context),
             customBorder: const CircleBorder(),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEDEBE2),
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFF78958A)),
-              ),
-              child: const Icon(
-                Icons.person_outline_rounded,
-                size: 21,
-                color: Color(0xFF263B32),
-              ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF263B32),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFF78958A)),
+                  ),
+                  child: const Icon(
+                    Icons.person_rounded,
+                    size: 21,
+                    color: Colors.white,
+                  ),
+                ),
+                Positioned(
+                  right: -1,
+                  bottom: -1,
+                  child: Container(
+                    width: 11,
+                    height: 11,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF27966B),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.8),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

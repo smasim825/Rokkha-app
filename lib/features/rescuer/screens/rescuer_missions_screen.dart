@@ -209,102 +209,143 @@ class RescuerMissionsScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 108),
         children: [
-          // A. Header Card
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFF263B32),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          // A. Header Card with subtle grid pattern
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Stack(
               children: [
-                Row(
-                  children: [
-                    Text(
-                      _greeting(),
-                      style: const TextStyle(
-                        color: Color(0xFFD9E3DD),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF1D4132), Color(0xFF153126)],
                     ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: demo.isOffline
-                            ? const Color(0x33E5484D)
-                            : const Color(0x3378958A),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Icon(
-                            Icons.circle,
-                            size: 8,
-                            color: demo.isOffline
-                                ? const Color(0xFFFF8A8A)
-                                : const Color(0xFF7CE8B5),
-                          ),
-                          const SizedBox(width: 5),
                           Text(
-                            demo.isOffline ? 'Offline' : 'Online',
+                            '${_greeting()},',
                             style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFD9E3DD),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: demo.isOffline
+                                  ? const Color(0x33E5484D)
+                                  : const Color(0x3327966B),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: demo.isOffline
+                                    ? const Color(0xFFFF8A8A)
+                                    : const Color(0xFF52C798),
+                                width: 0.9,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.circle,
+                                  size: 7,
+                                  color: demo.isOffline
+                                      ? const Color(0xFFFF8A8A)
+                                      : const Color(0xFF7CE8B5),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  demo.isOffline ? 'Offline' : 'Online',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  team.teamName,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEDEBE2),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        'Readiness: ${team.status.label}',
+                      const SizedBox(height: 4),
+                      Text(
+                        team.teamName,
                         style: const TextStyle(
-                          color: Color(0xFF263B32),
-                          fontSize: 11,
+                          color: Colors.white,
+                          fontSize: 19,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      team.teamId,
-                      style: const TextStyle(
-                        color: Color(0xFFC69A50),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF9F7527),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              'Readiness: ${team.status.label}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withAlpha(28),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              team.teamId,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Shift: 08:00 - 20:00  •  Area: Sector 4  •  Base HQ',
+                        style: TextStyle(
+                          color: Color(0xFFB9CBC2),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(painter: _GridOverlayPainter()),
+                  ),
                 ),
               ],
             ),
@@ -317,13 +358,14 @@ class RescuerMissionsScreen extends StatelessWidget {
             crossAxisCount: 2,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 2.35,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.9,
             children: [
               _StatMiniCard(
                 label: 'Total Rescuers',
                 value: '${team.totalRescuers}',
+                subtitle: '4 Active • 2 On-call',
                 icon: Icons.groups_outlined,
               ),
               _StatMiniCard(
@@ -331,16 +373,22 @@ class RescuerMissionsScreen extends StatelessWidget {
                 value: '${team.availableRescuers}',
                 icon: Icons.person_outline,
                 accentColor: const Color(0xFF263B32),
+                showGreenDot: true,
               ),
               _StatMiniCard(
                 label: 'Active Missions',
                 value: '$activeCount',
                 icon: Icons.assignment_outlined,
                 accentColor: const Color(0xFFC69A50),
+                progress: activeCount > 0 ? 0.35 : 0.0,
               ),
               _StatMiniCard(
                 label: 'GPS Sharing',
                 value: team.gpsSharingEnabled ? 'Active' : 'Paused',
+                subtitle: team.gpsSharingEnabled ? 'Live Tracking' : 'Paused',
+                subtitleColor: team.gpsSharingEnabled
+                    ? const Color(0xFF27966B)
+                    : const Color(0xFF78958A),
                 icon: Icons.gps_fixed,
                 accentColor: team.gpsSharingEnabled
                     ? const Color(0xFF27966B)
@@ -398,15 +446,57 @@ class RescuerMissionsScreen extends StatelessWidget {
           const SizedBox(height: 8),
           if (appState.teamEmergencyRequests.isEmpty)
             Container(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               decoration: BoxDecoration(
-                color: const Color(0xFFFAFAF7),
+                color: const Color(0xFFFAF2E4),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFEDEBE2)),
+                border: Border.all(color: const Color(0xFFE5CEAA)),
               ),
-              child: const Text(
-                'No assigned emergency requests for this team yet. Tap Refresh after the moderator assigns one.',
-                style: TextStyle(fontSize: 12.5, color: Color(0xFF56645D)),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.assignment_late_outlined,
+                    color: Color(0xFFC69A50),
+                    size: 26,
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'No assigned emergency requests for this team yet. Tap Refresh after the moderator assigns one.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF56645D),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: appState.isTeamRequestsLoading
+                        ? null
+                        : () => appState.fetchTeamEmergencyRequests(),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF263B32),
+                      side: const BorderSide(color: Color(0xFFD5D2C7)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: const Icon(Icons.refresh_rounded, size: 15),
+                    label: const Text(
+                      'Refresh',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             )
           else
@@ -752,59 +842,130 @@ class RescuerMissionsScreen extends StatelessWidget {
   }
 }
 
+class _GridOverlayPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withAlpha(14)
+      ..strokeWidth = 0.6;
+    const step = 18.0;
+    for (double x = 0; x < size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+    for (double y = 0; y < size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 class _StatMiniCard extends StatelessWidget {
   const _StatMiniCard({
     required this.label,
     required this.value,
     required this.icon,
+    this.subtitle,
+    this.subtitleColor = const Color(0xFF78958A),
     this.accentColor = const Color(0xFF263B32),
+    this.showGreenDot = false,
+    this.progress,
   });
 
   final String label;
   final String value;
   final IconData icon;
+  final String? subtitle;
+  final Color subtitleColor;
   final Color accentColor;
+  final bool showGreenDot;
+  final double? progress;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAFAF7),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFEDEBE2), width: 1.2),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE7E4DA)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Icon(icon, size: 20, color: accentColor),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
+          Row(
+            children: [
+              Icon(icon, size: 19, color: accentColor),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: 16.5,
                     fontWeight: FontWeight.w800,
                     color: accentColor,
                   ),
                 ),
+              ),
+              if (showGreenDot)
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF27966B),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFF56645D),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (subtitle != null)
                 Text(
-                  label,
+                  subtitle!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFF78958A),
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: subtitleColor,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+              if (progress != null) ...[
+                const SizedBox(height: 4),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 4,
+                    backgroundColor: const Color(0xFFEDEBE2),
+                    valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+                  ),
+                ),
               ],
-            ),
+            ],
           ),
         ],
       ),
@@ -834,20 +995,45 @@ class _ActiveDemoMissionCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAFAF7),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF263B32), width: 1.5),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE7E4DA)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A000000),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
             children: [
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEDEBE2),
+                  color: const Color(0xFFF1EFE8),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  mission.missionId,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF56645D),
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDCF5E8),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -855,46 +1041,48 @@ class _ActiveDemoMissionCard extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF263B32),
+                    color: Color(0xFF27966B),
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF3DC),
+                  color: const Color(0xFFFDE8E8),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  '${mission.severity.toUpperCase()} • ${mission.routeRisk.toUpperCase()} RISK',
+                  '${mission.severity.toUpperCase()} RISK',
                   style: const TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF9A6400),
+                    color: RokkhaColors.dangerAccent,
                   ),
-                ),
-              ),
-              const Spacer(),
-              Text(
-                mission.missionId,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF78958A),
-                  fontSize: 12.5,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          Text(
-            mission.locationName,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF263B32),
-            ),
+          Row(
+            children: [
+              const Icon(
+                Icons.push_pin_rounded,
+                size: 16,
+                color: Color(0xFF27966B),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  mission.locationName,
+                  style: const TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF263B32),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           Text(
