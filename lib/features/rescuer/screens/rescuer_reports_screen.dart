@@ -170,7 +170,7 @@ class RescuerReportsScreen extends StatelessWidget {
         reports.where((r) => r.status == ReportStatus.rejected).length;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 108),
       children: [
         // A. Reports Dashboard
         GridView.count(

@@ -207,7 +207,7 @@ class RescuerMissionsScreen extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: () => appState.refreshRescuerData(notifyNew: false),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 108),
         children: [
           // A. Header Card
           Container(

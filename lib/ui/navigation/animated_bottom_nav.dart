@@ -27,6 +27,8 @@ class RokkhaAnimatedBottomNav extends StatefulWidget {
     required this.onSelect,
     required this.onSosTap,
     required this.sosLabel,
+    this.centerColor = RokkhaColors.dangerAccent,
+    this.centerChild,
   });
 
   final List<RokkhaNavItem> items;
@@ -34,6 +36,8 @@ class RokkhaAnimatedBottomNav extends StatefulWidget {
   final ValueChanged<int> onSelect;
   final VoidCallback onSosTap;
   final String sosLabel;
+  final Color centerColor;
+  final Widget? centerChild;
 
   @override
   State<RokkhaAnimatedBottomNav> createState() =>
@@ -128,32 +132,33 @@ class _RokkhaAnimatedBottomNavState extends State<RokkhaAnimatedBottomNav> {
                 child: Container(
                   width: _sosSize,
                   height: _sosSize,
-                  decoration: const BoxDecoration(
-                    color: RokkhaColors.dangerAccent,
+                  decoration: BoxDecoration(
+                    color: widget.centerColor,
                     shape: BoxShape.circle,
-                    boxShadow: [
+                    boxShadow: const [
                       BoxShadow(
                         color: Color(0x55FFFFFF),
                         blurRadius: 12,
                         spreadRadius: 1,
                       ),
                       BoxShadow(
-                        color: Color(0x4DB3392D),
+                        color: Color(0x4D173D32),
                         blurRadius: 14,
                         offset: Offset(0, 4),
                       ),
                     ],
                   ),
-                  child: const Center(
-                    child: Text(
-                      'SOS',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
+                  child: Center(
+                    child: widget.centerChild ??
+                        const Text(
+                          'SOS',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
                   ),
                 ),
               ),

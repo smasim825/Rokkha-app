@@ -15,7 +15,7 @@ class RescuerTeamScreen extends StatelessWidget {
     final team = demo.team;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 108),
       children: [
         // A. Team Overview Card
         Container(

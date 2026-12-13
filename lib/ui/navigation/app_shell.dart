@@ -91,6 +91,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _shakeService.threshold = state.shakeThreshold;
     final shouldListen = _isForeground &&
         state.isShakeEnabled &&
+        state.currentUser?.isRescuer != true &&
         state.myActiveSos == null &&
         !_isCountdownActive;
 

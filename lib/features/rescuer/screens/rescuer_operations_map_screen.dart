@@ -292,7 +292,7 @@ class _RescuerOperationsMapScreenState
         // Floating Map Controls
         Positioned(
           right: 12,
-          bottom: route != null ? 168 : 94,
+          bottom: route != null ? 248 : 174,
           child: Column(
             children: [
               _MapRoundButton(
@@ -342,7 +342,7 @@ class _RescuerOperationsMapScreenState
         Positioned(
           left: 12,
           right: 12,
-          bottom: 12,
+          bottom: 98,
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(

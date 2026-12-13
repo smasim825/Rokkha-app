@@ -275,8 +275,7 @@ class AppState extends ChangeNotifier {
     if (_currentUser != null) {
       await syncPlatformAuth();
       if (_currentUser!.isRescuer) {
-        await refreshRescuerData(notifyNew: false);
-        startRescuerPolling();
+        stopRescuerPolling();
       } else {
         await refreshFamilyAndChat();
         await retryPendingOfflineSos();
@@ -511,8 +510,7 @@ class AppState extends ChangeNotifier {
       await refreshLocationReport();
     }
     if (_currentUser?.isRescuer == true) {
-      await refreshRescuerData(notifyNew: false);
-      startRescuerPolling();
+      stopRescuerPolling();
     } else {
       await refreshFamilyAndChat();
     }
@@ -522,8 +520,8 @@ class AppState extends ChangeNotifier {
     _currentUser = await auth.loginDemoRescuer();
     _activeTeamId = 'team_alpha';
     _navIndex = 0;
+    stopRescuerPolling();
     notifyListeners();
-    unawaited(fetchTeamEmergencyRequests(teamId: 'team_alpha'));
   }
 
   Future<void> register({
