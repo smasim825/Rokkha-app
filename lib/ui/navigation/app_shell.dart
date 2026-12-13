@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/rokkha_theme.dart';
 import '../../core/utils/formatters.dart';
@@ -231,115 +230,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _dial(String tel) async {
-    final uri = Uri(scheme: 'tel', path: tel);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    }
-  }
-
-  void _openSosSheet(BuildContext context, AppState state) {
-    final isBn = state.isBn;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: RokkhaColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const CircleAvatar(
-                    backgroundColor: RokkhaColors.dangerSoft,
-                    child: Icon(Icons.sos_rounded,
-                        color: RokkhaColors.dangerAccent),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isBn ? 'জরুরি এসওএস সাহায্য' : 'Emergency SOS Access',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: RokkhaColors.forestDeep,
-                          ),
-                        ),
-                        Text(
-                          isBn
-                              ? 'তাৎক্ষণিক উদ্ধার ও জরুরি সেবা কল করুন'
-                              : 'Direct national rescue & flood emergency lines',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: RokkhaColors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: RokkhaColors.dangerAccent,
-                ),
-                onPressed: state.isSosBusy || state.myActiveSos != null
-                    ? null
-                    : () {
-                        Navigator.pop(ctx);
-                        _startSosCountdown();
-                      },
-                icon: const Icon(Icons.sos_rounded),
-                label: Text(isBn
-                    ? 'লাইভ SOS পাঠান ও পরিবারকে জানান'
-                    : 'Send Live SOS & Alert Family'),
-              ),
-              const SizedBox(height: 8),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: RokkhaColors.forestDeep,
-                ),
-                onPressed: () => _dial('999'),
-                icon: const Icon(Icons.call),
-                label: Text(isBn
-                    ? '৯৯৯ — জাতীয় জরুরি সেবা'
-                    : 'Call 999 — National Emergency'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () => _dial('102'),
-                icon: const Icon(Icons.local_fire_department_outlined),
-                label: Text(isBn
-                    ? '১০২ — ফায়ার সার্ভিস ও উদ্ধার'
-                    : 'Call 102 — Fire & Rescue'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  state.setNavIndex(3);
-                },
-                icon: const Icon(Icons.home_work_outlined),
-                label: Text(isBn
-                    ? 'নিকটস্থ নিরাপদ আশ্রয়কেন্দ্র খুঁজুন'
-                    : 'Find Nearest Safe Shelter'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -475,7 +365,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         selectedIndex: safeIndex,
         onSelect: state.setNavIndex,
         sosLabel: isBn ? 'জরুরি এসওএস' : 'Emergency SOS',
-        onSosTap: () => _openSosSheet(context, state),
+        onSosTap: () => _startSosCountdown(),
         items: [
           RokkhaNavItem(
             icon: Icons.home_outlined,

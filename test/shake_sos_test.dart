@@ -128,12 +128,8 @@ void main() {
       );
       await tester.pump();
 
-      // Tap bottom navbar SOS button
+      // Tap bottom navbar SOS button -> opens 5s countdown directly
       await tester.tap(find.text('SOS'));
-      await tester.pumpAndSettle();
-
-      // Tap Send Live SOS & Alert Family
-      await tester.tap(find.text('Send Live SOS & Alert Family'));
       await tester.pump();
 
       // Countdown overlay is visible at 5 seconds
@@ -162,8 +158,6 @@ void main() {
       await tester.pump();
 
       await tester.tap(find.text('SOS'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Send Live SOS & Alert Family'));
       await tester.pump();
 
       expect(find.text('5'), findsOneWidget);
@@ -175,13 +169,10 @@ void main() {
       expect(find.byType(SosCountdownOverlay), findsNothing);
       expect(state.activateCallCount, 1);
 
-      // Opening SOS sheet again while SOS is active disables duplicate trigger
+      // Tapping SOS again while SOS is active does not start a duplicate countdown
       await tester.tap(find.text('SOS'));
-      await tester.pumpAndSettle();
-      final btn = tester.widget<ElevatedButton>(
-        find.widgetWithText(ElevatedButton, 'Send Live SOS & Alert Family'),
-      );
-      expect(btn.onPressed, isNull);
+      await tester.pump();
+      expect(find.byType(SosCountdownOverlay), findsNothing);
     });
 
     testWidgets('Safety Settings switch toggles Shake-to-SOS', (tester) async {
