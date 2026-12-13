@@ -39,8 +39,17 @@ class FamilyChatService {
 
   Future<AccountUser?> _localUserForToken(String token) async {
     final id = AuthService.localUserIdFromToken(token);
-    if (id == null) return null;
-    return _auth.findLocalAccountById(id);
+    if (id != null) {
+      return _auth.findLocalAccountById(id);
+    }
+    return _auth.getCurrentUser();
+  }
+
+  bool _shouldFallbackToLocal(ApiException e) {
+    return e.isNetworkError ||
+        e.statusCode == 403 ||
+        e.statusCode == 503 ||
+        e.message.toLowerCase().contains('read-only');
   }
 
   Future<List<Map<String, dynamic>>> _loadLocalGroupsRaw() async {
@@ -79,35 +88,51 @@ class FamilyChatService {
 
   Future<List<FamilyGroup>> listGroups() async {
     final token = await _requireToken();
+    final remoteGroups = <FamilyGroup>[];
     if (!AuthService.isLocalToken(token)) {
       try {
         final res = await _client.getJson('/family/groups', token: token);
-        if (res is! List) return const [];
-        return res
-            .map((e) => FamilyGroup.fromJson(e as Map<String, dynamic>))
-            .toList();
+        if (res is List) {
+          remoteGroups.addAll(
+            res.map((e) => FamilyGroup.fromJson(e as Map<String, dynamic>)),
+          );
+        }
       } catch (_) {}
     }
-    final userId = AuthService.localUserIdFromToken(token) ?? '';
+    final userId = AuthService.localUserIdFromToken(token) ??
+        (await _auth.getCurrentUser())?.id ??
+        '';
     final groups = await _loadLocalGroupsRaw();
-    return groups
-        .where((g) {
-          final members = g['members'] as List<dynamic>? ?? const [];
-          return members.any((m) => (m as Map)['user_id'] == userId);
-        })
-        .map((g) => _groupFromRawForUser(g, userId))
-        .toList();
+    final localGroups = userId.isEmpty
+        ? const <FamilyGroup>[]
+        : groups
+            .where((g) {
+              final members = g['members'] as List<dynamic>? ?? const [];
+              return members.any((m) => (m as Map)['user_id'] == userId);
+            })
+            .map((g) => _groupFromRawForUser(g, userId))
+            .toList();
+    if (remoteGroups.isEmpty) return localGroups;
+    final seenIds = remoteGroups.map((g) => g.id).toSet();
+    return [
+      ...remoteGroups,
+      ...localGroups.where((g) => !seenIds.contains(g.id)),
+    ];
   }
 
   Future<FamilyGroup> createGroup(String name) async {
     final token = await _requireToken();
     if (!AuthService.isLocalToken(token)) {
-      final res = await _client.postJson(
-        '/family/groups',
-        token: token,
-        body: {'name': name.trim()},
-      );
-      return FamilyGroup.fromJson(res as Map<String, dynamic>);
+      try {
+        final res = await _client.postJson(
+          '/family/groups',
+          token: token,
+          body: {'name': name.trim()},
+        );
+        return FamilyGroup.fromJson(res as Map<String, dynamic>);
+      } on ApiException catch (e) {
+        if (!_shouldFallbackToLocal(e)) rethrow;
+      }
     }
     final user = await _localUserForToken(token);
     if (user == null) {
@@ -142,12 +167,16 @@ class FamilyChatService {
   Future<FamilyGroup> joinByCode(String inviteCode) async {
     final token = await _requireToken();
     if (!AuthService.isLocalToken(token)) {
-      final res = await _client.postJson(
-        '/family/groups/join',
-        token: token,
-        body: {'invite_code': inviteCode.trim()},
-      );
-      return FamilyGroup.fromJson(res as Map<String, dynamic>);
+      try {
+        final res = await _client.postJson(
+          '/family/groups/join',
+          token: token,
+          body: {'invite_code': inviteCode.trim()},
+        );
+        return FamilyGroup.fromJson(res as Map<String, dynamic>);
+      } on ApiException catch (e) {
+        if (!_shouldFallbackToLocal(e)) rethrow;
+      }
     }
     final user = await _localUserForToken(token);
     if (user == null) {
@@ -192,12 +221,16 @@ class FamilyChatService {
   Future<FamilyInvitation> inviteByEmail(String groupId, String email) async {
     final token = await _requireToken();
     if (!AuthService.isLocalToken(token)) {
-      final res = await _client.postJson(
-        '/family/groups/$groupId/invite',
-        token: token,
-        body: {'email': email.trim()},
-      );
-      return FamilyInvitation.fromJson(res as Map<String, dynamic>);
+      try {
+        final res = await _client.postJson(
+          '/family/groups/$groupId/invite',
+          token: token,
+          body: {'email': email.trim()},
+        );
+        return FamilyInvitation.fromJson(res as Map<String, dynamic>);
+      } on ApiException catch (e) {
+        if (!_shouldFallbackToLocal(e)) rethrow;
+      }
     }
     final invitedUser = await _auth.findLocalAccountByEmail(email.trim());
     if (invitedUser == null) {
