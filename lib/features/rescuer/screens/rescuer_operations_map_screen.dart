@@ -368,63 +368,82 @@ class _RescuerOperationsMapScreenState
                 ),
               ),
               const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              Row(
                 children: [
-                  _ConditionChip(
-                    icon: Icons.water_drop_outlined,
-                    label: 'Normal',
-                    selected: _extraWaterDepthM == 0.0,
-                    onTap: () => setState(() {
-                      _extraWaterDepthM = 0.0;
-                      _lastQueryKey = null;
-                    }),
+                  Expanded(
+                    child: _ConditionChip(
+                      icon: Icons.water_drop_outlined,
+                      label: 'Normal',
+                      selected: _extraWaterDepthM == 0.0,
+                      onTap: () => setState(() {
+                        _extraWaterDepthM = 0.0;
+                        _lastQueryKey = null;
+                      }),
+                    ),
                   ),
-                  _ConditionChip(
-                    icon: Icons.waves_rounded,
-                    label: 'Knee (0.3m)',
-                    selected: _extraWaterDepthM == 0.3,
-                    onTap: () => setState(() {
-                      _extraWaterDepthM = 0.3;
-                      _lastQueryKey = null;
-                    }),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _ConditionChip(
+                      icon: Icons.waves_rounded,
+                      label: 'Knee (0.3m)',
+                      selected: _extraWaterDepthM == 0.3,
+                      onTap: () => setState(() {
+                        _extraWaterDepthM = 0.3;
+                        _lastQueryKey = null;
+                      }),
+                    ),
                   ),
-                  _ConditionChip(
-                    icon: Icons.house_siding_rounded,
-                    label: 'Deep (0.7m)',
-                    selected: _extraWaterDepthM == 0.7,
-                    onTap: () => setState(() {
-                      _extraWaterDepthM = 0.7;
-                      _lastQueryKey = null;
-                    }),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _ConditionChip(
+                      icon: Icons.house_siding_rounded,
+                      label: 'Deep (0.7m)',
+                      selected: _extraWaterDepthM == 0.7,
+                      onTap: () => setState(() {
+                        _extraWaterDepthM = 0.7;
+                        _lastQueryKey = null;
+                      }),
+                    ),
                   ),
-                  _ConditionChip(
-                    icon: Icons.block_rounded,
-                    label: 'No Flooded',
-                    selected: _blockFloodedRoads,
-                    onTap: () => setState(() {
-                      _blockFloodedRoads = !_blockFloodedRoads;
-                      _lastQueryKey = null;
-                    }),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _ConditionChip(
+                      icon: Icons.block_rounded,
+                      label: 'No Flooded',
+                      selected: _blockFloodedRoads,
+                      onTap: () => setState(() {
+                        _blockFloodedRoads = !_blockFloodedRoads;
+                        _lastQueryKey = null;
+                      }),
+                    ),
                   ),
-                  _ConditionChip(
-                    icon: Icons.warning_amber_rounded,
-                    label: 'No High Risk',
-                    selected: _blockHighRisk,
-                    onTap: () => setState(() {
-                      _blockHighRisk = !_blockHighRisk;
-                      _lastQueryKey = null;
-                    }),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _ConditionChip(
+                      icon: Icons.warning_amber_rounded,
+                      label: 'No High Risk',
+                      selected: _blockHighRisk,
+                      onTap: () => setState(() {
+                        _blockHighRisk = !_blockHighRisk;
+                        _lastQueryKey = null;
+                      }),
+                    ),
                   ),
-                  _ConditionChip(
-                    icon: Icons.directions_boat_outlined,
-                    label: _allowBoats ? 'Boats On' : 'Boats Off',
-                    selected: _allowBoats,
-                    onTap: () => setState(() {
-                      _allowBoats = !_allowBoats;
-                      _lastQueryKey = null;
-                    }),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _ConditionChip(
+                      icon: Icons.directions_boat_outlined,
+                      label: _allowBoats ? 'Boats On' : 'Boats Off',
+                      selected: _allowBoats,
+                      onTap: () => setState(() {
+                        _allowBoats = !_allowBoats;
+                        _lastQueryKey = null;
+                      }),
+                    ),
                   ),
                 ],
               ),
@@ -591,7 +610,7 @@ class _ConditionChip extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? const Color(0xFFEAF4EF) : const Color(0xFFF6F4EE),
           borderRadius: BorderRadius.circular(10),
@@ -602,24 +621,28 @@ class _ConditionChip extends StatelessWidget {
           ),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               icon,
-              size: 15,
+              size: 13.5,
               color: selected
                   ? const Color(0xFF263B32)
                   : const Color(0xFF56645D),
             ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: selected
-                    ? const Color(0xFF263B32)
-                    : const Color(0xFF56645D),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: selected
+                      ? const Color(0xFF263B32)
+                      : const Color(0xFF56645D),
+                ),
               ),
             ),
           ],
