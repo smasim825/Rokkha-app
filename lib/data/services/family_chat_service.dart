@@ -48,6 +48,7 @@ class FamilyChatService {
   bool _shouldFallbackToLocal(ApiException e) {
     return e.isNetworkError ||
         e.statusCode == 403 ||
+        e.statusCode == 404 ||
         e.statusCode == 503 ||
         e.message.toLowerCase().contains('read-only');
   }
