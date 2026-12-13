@@ -86,9 +86,18 @@ class _RescuerOperationsMapScreenState
         _loadingRoutes = false;
       });
       if (_routes.isNotEmpty) {
-        final midLat = (originLat + targetLat) / 2;
-        final midLng = (originLng + targetLng) / 2;
-        _mapController.move(LatLng(midLat, midLng), 13.3);
+        final pts = <LatLng>[
+          LatLng(originLat, originLng),
+          LatLng(targetLat, targetLng),
+          ..._routes.first.polylinePoints.map((p) => LatLng(p.lat, p.lng)),
+        ];
+        _mapController.fitCamera(
+          CameraFit.bounds(
+            bounds: LatLngBounds.fromPoints(pts),
+            padding: const EdgeInsets.all(36),
+            maxZoom: 15.5,
+          ),
+        );
       }
     } catch (_) {
       if (mounted) setState(() => _loadingRoutes = false);
@@ -182,12 +191,15 @@ class _RescuerOperationsMapScreenState
                 FlutterMap(
                   mapController: _mapController,
                   options: MapOptions(
-                    initialCenter: LatLng(
-                      (demo.teamLat + targetLat) / 2,
-                      (demo.teamLng + targetLng) / 2,
+                    initialCameraFit: CameraFit.bounds(
+                      bounds: LatLngBounds.fromPoints([
+                        LatLng(demo.teamLat, demo.teamLng),
+                        LatLng(targetLat, targetLng),
+                      ]),
+                      padding: const EdgeInsets.all(36),
+                      maxZoom: 15.5,
                     ),
-                    initialZoom: 13.3,
-                    minZoom: 6.0,
+                    minZoom: 5.0,
                     maxZoom: 18.0,
                   ),
                   children: [

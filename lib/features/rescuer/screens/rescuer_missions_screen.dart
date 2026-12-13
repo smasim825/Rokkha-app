@@ -1232,33 +1232,52 @@ class _CentralEmergencyRequestCard extends StatelessWidget {
             const SizedBox(height: 6),
             Row(
               children: [
-                OutlinedButton(
-                  onPressed: busy ? null : onRelease,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: RokkhaColors.dangerAccent,
-                    side: const BorderSide(color: RokkhaColors.dangerAccent),
+                Expanded(
+                  child: SizedBox(
+                    height: 46,
+                    child: OutlinedButton(
+                      onPressed: busy ? null : onRelease,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: RokkhaColors.dangerAccent,
+                        side: const BorderSide(color: RokkhaColors.dangerAccent),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Facing Issue',
+                          maxLines: 1,
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
                   ),
-                  child: const Text('Facing Issue'),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: ElevatedButton(
-                    onPressed: busy
-                        ? null
-                        : () => onUpdateStatus(
-                              isAssigned ? 'in_progress' : 'completed',
-                            ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: isInProgress
-                          ? const Color(0xFF27966B)
-                          : const Color(0xFF263B32),
-                      foregroundColor: Colors.white,
-                    ),
-                    child: Text(
-                      isAssigned
-                          ? 'Start Rescue (In Progress)'
-                          : 'Complete Rescue',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                  child: SizedBox(
+                    height: 46,
+                    child: ElevatedButton(
+                      onPressed: busy
+                          ? null
+                          : () => onUpdateStatus(
+                                isAssigned ? 'in_progress' : 'completed',
+                              ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isInProgress
+                            ? const Color(0xFF27966B)
+                            : const Color(0xFF263B32),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          isAssigned ? 'Start Rescue' : 'Complete Rescue',
+                          maxLines: 1,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
                     ),
                   ),
                 ),
