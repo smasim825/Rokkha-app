@@ -363,24 +363,21 @@ class RescuerMissionsScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              DropdownButton<String>(
-                value: appState.activeTeamId,
-                underline: const SizedBox.shrink(),
-                isDense: true,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF263B32),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEDEBE2),
+                  borderRadius: BorderRadius.circular(999),
                 ),
-                items: kPredefinedRescueTeams
-                    .map((t) => DropdownMenuItem(
-                          value: t.id,
-                          child: Text(t.name),
-                        ))
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) appState.setActiveTeamId(v);
-                },
+                child: Text(
+                  appState.currentUser?.teamName ?? 'Rescue Team Alpha',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF263B32),
+                  ),
+                ),
               ),
               IconButton(
                 visualDensity: VisualDensity.compact,
