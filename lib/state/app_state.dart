@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config/api_config.dart';
@@ -810,6 +811,14 @@ class AppState extends ChangeNotifier {
         fallbackArea ??= 'Dhaka, Bangladesh';
       }
 
+      if (lat != null && lng != null && (fallbackArea == null || fallbackArea.trim().isEmpty)) {
+        final district = geo.findByPoint(LatLng(lat, lng));
+        if (district != null) {
+          fallbackPcode ??= district.pcode;
+          fallbackArea = '${district.name}, Bangladesh';
+        }
+      }
+
       if ((lat == null || lng == null) &&
           (fallbackPcode == null || fallbackPcode.isEmpty)) {
         fallbackPcode =
@@ -928,9 +937,20 @@ class AppState extends ChangeNotifier {
       double lng = _currentUser?.lng ?? 90.4125;
       try {
         final pos = await location.getCurrentLocation();
-        lat = pos.lat;
-        lng = pos.lng;
+        if (pos.lat >= 20.3 &&
+            pos.lat <= 26.9 &&
+            pos.lng >= 87.4 &&
+            pos.lng <= 93.3) {
+          lat = pos.lat;
+          lng = pos.lng;
+        }
       } catch (_) {}
+      final district = geo.findByPoint(LatLng(lat, lng));
+      final resolvedAddress = (address != null && address.trim().isNotEmpty)
+          ? address.trim()
+          : (district != null
+              ? '${district.name}, Bangladesh'
+              : (_currentUser?.locationLabel ?? 'Dhaka, Bangladesh'));
       final phone = _currentUser?.phone;
       final fullDesc = (phone != null && phone.trim().isNotEmpty)
           ? '${description.trim()} | Phone: ${phone.trim()}'
@@ -939,9 +959,7 @@ class AppState extends ChangeNotifier {
         description: fullDesc,
         latitude: lat,
         longitude: lng,
-        address: (address != null && address.trim().isNotEmpty)
-            ? address.trim()
-            : (_currentUser?.locationLabel ?? 'Dhaka, Bangladesh'),
+        address: resolvedAddress,
       );
       _myEmergencyRequest = created;
       _myEmergencyRequestId = created.id;
