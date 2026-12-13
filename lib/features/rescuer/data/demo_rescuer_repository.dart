@@ -10,8 +10,8 @@ class DemoRescuerRepository {
 
   static RescueTeamProfile initialTeam() {
     return const RescueTeamProfile(
-      teamId: 'SRU-01',
-      teamName: 'Sunamganj Rescue Unit 01',
+      teamId: 'team_alpha',
+      teamName: 'Rescue Team Alpha',
       leaderName: 'Tariqul Islam',
       registeredBase: 'Sunamganj Sadar Fire & Civil Defence Base',
       baseLat: 25.0658,
