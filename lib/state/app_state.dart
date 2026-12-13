@@ -957,6 +957,26 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<void> markMyEmergencySafe() async {
+    final id = _myEmergencyRequestId ?? _myEmergencyRequest?.id;
+    _isEmergencyReqLoading = true;
+    notifyListeners();
+    try {
+      if (id != null && id.isNotEmpty) {
+        try {
+          await emergencyRequests.updateStatus(id, 'completed');
+        } catch (_) {}
+      }
+      _myEmergencyRequest = null;
+      _myEmergencyRequestId = null;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_lastEmergencyReqIdKey);
+    } finally {
+      _isEmergencyReqLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> refreshMyEmergencyRequest() async {
     final id = _myEmergencyRequestId ?? _myEmergencyRequest?.id;
     if (id == null || id.isEmpty) return;
