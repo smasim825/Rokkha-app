@@ -958,8 +958,10 @@ class AppState extends ChangeNotifier {
       if (fetched != null) {
         _myEmergencyRequest = fetched;
       }
-    } catch (e) {
-      _emergencyReqError = e.toString();
+    } on ApiException catch (e) {
+      _emergencyReqError = e.message;
+    } catch (_) {
+      _emergencyReqError = 'Unable to reach server right now.';
     } finally {
       _isEmergencyReqLoading = false;
       notifyListeners();
@@ -981,8 +983,10 @@ class AppState extends ChangeNotifier {
     try {
       _teamEmergencyRequests =
           await emergencyRequests.getAssignedRequests(targetTeam);
-    } catch (e) {
-      _teamRequestsError = e.toString();
+    } on ApiException catch (e) {
+      _teamRequestsError = e.message;
+    } catch (_) {
+      _teamRequestsError = 'Unable to reach server right now.';
     } finally {
       _isTeamRequestsLoading = false;
       notifyListeners();

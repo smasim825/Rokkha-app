@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,6 +13,8 @@ class EmergencyRequestService {
       : _http = httpClient ?? http.Client();
 
   final http.Client _http;
+
+  static const Duration _timeout = Duration(seconds: 6);
 
   String get _base => ApiConfig.emergencyApiBaseUrl.replaceAll(RegExp(r'/$'), '');
 
@@ -56,17 +59,24 @@ class EmergencyRequestService {
               },
             }),
           )
-          .timeout(ApiConfig.requestTimeout);
+          .timeout(_timeout);
       final body = _decode(res);
       return EmergencyRequestModel.fromJson(
         Map<String, dynamic>.from(body['data'] as Map),
       );
     } on ApiException {
       rethrow;
+    } on TimeoutException {
+      throw const ApiException(
+        statusCode: 0,
+        isNetworkError: true,
+        message: 'Server is taking too long to respond. Please try again.',
+      );
     } on SocketException {
       throw const ApiException(
         statusCode: 0,
-        message: 'Cannot reach Emergency API. Check network connection.',
+        isNetworkError: true,
+        message: 'Server is unreachable right now. Check your connection.',
       );
     }
   }
@@ -75,7 +85,7 @@ class EmergencyRequestService {
     try {
       final res = await _http
           .get(_uri('/api/emergency-requests', {'id': requestId}))
-          .timeout(ApiConfig.requestTimeout);
+          .timeout(_timeout);
       final body = _decode(res);
       final data = body['data'];
       if (data is Map<String, dynamic>) {
@@ -84,10 +94,17 @@ class EmergencyRequestService {
       return null;
     } on ApiException {
       rethrow;
+    } on TimeoutException {
+      throw const ApiException(
+        statusCode: 0,
+        isNetworkError: true,
+        message: 'Server is taking too long to respond. Please try again.',
+      );
     } on SocketException {
       throw const ApiException(
         statusCode: 0,
-        message: 'Cannot reach Emergency API. Check network connection.',
+        isNetworkError: true,
+        message: 'Server is unreachable right now. Check your connection.',
       );
     }
   }
@@ -96,7 +113,7 @@ class EmergencyRequestService {
     try {
       final res = await _http
           .get(_uri('/api/emergency-requests', {'assignedTeamId': teamId}))
-          .timeout(ApiConfig.requestTimeout);
+          .timeout(_timeout);
       final body = _decode(res);
       final data = body['data'];
       if (data is List) {
@@ -108,10 +125,17 @@ class EmergencyRequestService {
       return const [];
     } on ApiException {
       rethrow;
+    } on TimeoutException {
+      throw const ApiException(
+        statusCode: 0,
+        isNetworkError: true,
+        message: 'Server is taking too long to respond. Please try again.',
+      );
     } on SocketException {
       throw const ApiException(
         statusCode: 0,
-        message: 'Cannot reach Emergency API. Check network connection.',
+        isNetworkError: true,
+        message: 'Server is unreachable right now. Check your connection.',
       );
     }
   }
@@ -127,17 +151,24 @@ class EmergencyRequestService {
             headers: const {'Content-Type': 'application/json'},
             body: jsonEncode({'status': status}),
           )
-          .timeout(ApiConfig.requestTimeout);
+          .timeout(_timeout);
       final body = _decode(res);
       return EmergencyRequestModel.fromJson(
         Map<String, dynamic>.from(body['data'] as Map),
       );
     } on ApiException {
       rethrow;
+    } on TimeoutException {
+      throw const ApiException(
+        statusCode: 0,
+        isNetworkError: true,
+        message: 'Server is taking too long to respond. Please try again.',
+      );
     } on SocketException {
       throw const ApiException(
         statusCode: 0,
-        message: 'Cannot reach Emergency API. Check network connection.',
+        isNetworkError: true,
+        message: 'Server is unreachable right now. Check your connection.',
       );
     }
   }
@@ -150,17 +181,24 @@ class EmergencyRequestService {
             headers: const {'Content-Type': 'application/json'},
             body: jsonEncode({'status': 'pending', 'assignedTeam': null}),
           )
-          .timeout(ApiConfig.requestTimeout);
+          .timeout(_timeout);
       final body = _decode(res);
       return EmergencyRequestModel.fromJson(
         Map<String, dynamic>.from(body['data'] as Map),
       );
     } on ApiException {
       rethrow;
+    } on TimeoutException {
+      throw const ApiException(
+        statusCode: 0,
+        isNetworkError: true,
+        message: 'Server is taking too long to respond. Please try again.',
+      );
     } on SocketException {
       throw const ApiException(
         statusCode: 0,
-        message: 'Cannot reach Emergency API. Check network connection.',
+        isNetworkError: true,
+        message: 'Server is unreachable right now. Check your connection.',
       );
     }
   }
