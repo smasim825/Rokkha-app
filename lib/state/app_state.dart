@@ -220,7 +220,29 @@ class AppState extends ChangeNotifier {
 
   List<ActiveSosRecord> activeSosForMembers(Iterable<String> memberIds) {
     final ids = memberIds.toSet();
-    return _activeSosList.where((s) => ids.contains(s.userId)).toList();
+    final matches = _activeSosList.where((s) => ids.contains(s.userId)).toList();
+    final me = _currentUser;
+    final req = _myEmergencyRequest;
+    if (me != null &&
+        req != null &&
+        req.status != 'completed' &&
+        ids.contains(me.id) &&
+        !matches.any((s) => s.userId == me.id)) {
+      matches.add(
+        ActiveSosRecord(
+          id: req.id,
+          userId: me.id,
+          userName: me.name,
+          isMine: true,
+          sosState: 'active',
+          locationLabel: req.location.address,
+          lat: req.location.latitude,
+          lng: req.location.longitude,
+          receivedAt: req.createdAt,
+        ),
+      );
+    }
+    return matches;
   }
 
   int get alertCount =>
@@ -992,8 +1014,10 @@ class AppState extends ChangeNotifier {
       }
       _myEmergencyRequest = null;
       _myEmergencyRequestId = null;
+      _activeSosList = _activeSosList.where((s) => !s.isMine).toList();
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_lastEmergencyReqIdKey);
+      await _notifyFamilySosState(isSos: false);
     } finally {
       _isEmergencyReqLoading = false;
       notifyListeners();
@@ -1158,17 +1182,36 @@ class AppState extends ChangeNotifier {
         ? '$senderName activated Emergency SOS! Check location immediately.'
         : '$senderName is now safe. Emergency resolved.';
 
-    await chatNotifications.showDirectNotification(
-      title: title,
-      body: body,
-      isSos: isSos,
-      channelId: _familyGroups.isNotEmpty
-          ? _familyGroups.first.streamChannelId
-          : null,
-    );
+    if (isSos) {
+      await chatNotifications.showDirectNotification(
+        title: title,
+        body: body,
+        isSos: true,
+        channelId: _familyGroups.isNotEmpty
+            ? _familyGroups.first.streamChannelId
+            : null,
+      );
+    }
 
     if (_familyGroups.isEmpty) return;
     try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!isSos) {
+        for (final g in _familyGroups) {
+          final key = 'rokkha_local_chat_msgs_${g.streamChannelId}';
+          final raw = prefs.getString(key);
+          if (raw == null || raw.isEmpty) continue;
+          final list = (jsonDecode(raw) as List<dynamic>)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .where((m) {
+            final ev = m['event'] as String?;
+            return ev != 'sos_activated' && ev != 'sos_resolved';
+          }).toList();
+          await prefs.setString(key, jsonEncode(list));
+        }
+        return;
+      }
+
       final nowUtc = DateTime.now().toUtc();
       final utcStr =
           '${nowUtc.year}-${nowUtc.month.toString().padLeft(2, '0')}-${nowUtc.day.toString().padLeft(2, '0')} '
@@ -1187,15 +1230,12 @@ class AppState extends ChangeNotifier {
       final locLine = (resolvedLat != null && resolvedLng != null)
           ? '${(resolvedArea != null && resolvedArea.trim().isNotEmpty) ? resolvedArea : 'Bangladesh'}\n(${resolvedLat.toStringAsFixed(5)}, ${resolvedLng.toStringAsFixed(5)})'
           : (resolvedArea ?? 'Unknown location');
-      final msgText = isSos
-          ? '🚨 EMERGENCY ALERT\n\n'
-              '$senderName has activated SOS and may need immediate help.\n\n'
-              'Last known location: $locLine\n\n'
-              'Time: $utcStr\n\n'
-              'Please contact them and provide assistance.'
-          : '✅ $senderName has marked themselves as safe. The emergency has been resolved.';
+      final msgText = '🚨 EMERGENCY ALERT\n\n'
+          '$senderName has activated SOS and may need immediate help.\n\n'
+          'Last known location: $locLine\n\n'
+          'Time: $utcStr\n\n'
+          'Please contact them and provide assistance.';
 
-      final prefs = await SharedPreferences.getInstance();
       for (final g in _familyGroups) {
         final key = 'rokkha_local_chat_msgs_${g.streamChannelId}';
         final raw = prefs.getString(key);
@@ -1208,9 +1248,9 @@ class AppState extends ChangeNotifier {
           'id': 'sos_${DateTime.now().millisecondsSinceEpoch}',
           'user_id': senderId,
           'user_name': senderName,
-          'event': isSos ? 'sos_activated' : 'sos_resolved',
-          'lat': ?lat,
-          'lng': ?lng,
+          'event': 'sos_activated',
+          'lat': ?resolvedLat,
+          'lng': ?resolvedLng,
           'text': msgText,
           'created_at': DateTime.now().toIso8601String(),
         });

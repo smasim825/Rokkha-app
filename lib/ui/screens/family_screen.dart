@@ -631,7 +631,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
               return Container(
                 margin: const EdgeInsets.only(bottom: 10),
                 decoration: BoxDecoration(
-                  color: hasSos ? RokkhaColors.dangerSoft : RokkhaColors.surface,
+                  color: hasSos ? RokkhaColors.dangerAccent : RokkhaColors.surface,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: hasSos
@@ -645,7 +645,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   leading: CircleAvatar(
                     backgroundColor: hasSos
-                        ? RokkhaColors.dangerAccent
+                        ? Colors.white.withAlpha(45)
                         : RokkhaColors.brandSoft,
                     backgroundImage: preview?.imageUrl != null
                         ? NetworkImage(preview!.imageUrl!)
@@ -664,9 +664,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
                           group.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
-                            color: RokkhaColors.forestDeep,
+                            color: hasSos ? Colors.white : RokkhaColors.forestDeep,
                           ),
                         ),
                       ),
@@ -675,13 +675,13 @@ class _FamilyScreenState extends State<FamilyScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: RokkhaColors.dangerAccent,
+                            color: Colors.white,
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: const Text(
                             'SOS ACTIVE',
                             style: TextStyle(
-                              color: Colors.white,
+                              color: RokkhaColors.dangerAccent,
                               fontSize: 10,
                               fontWeight: FontWeight.w800,
                             ),
@@ -705,16 +705,18 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     style: TextStyle(
                       fontSize: 12.5,
                       color: hasSos
-                          ? RokkhaColors.dangerAccent
+                          ? Colors.white.withAlpha(225)
                           : RokkhaColors.muted,
                       fontWeight: preview?.previewText != null && !hasSos
                           ? FontWeight.w500
-                          : FontWeight.w400,
+                          : FontWeight.w500,
                     ),
                   ),
                   trailing: IconButton(
-                    icon: const Icon(Icons.settings_outlined,
-                        color: RokkhaColors.forestDeep),
+                    icon: Icon(
+                      Icons.settings_outlined,
+                      color: hasSos ? Colors.white : RokkhaColors.forestDeep,
+                    ),
                     onPressed: () => _openGroupSettings(state, group),
                   ),
                   onTap: () async {

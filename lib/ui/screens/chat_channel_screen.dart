@@ -769,7 +769,8 @@ class _ChatChannelScreenState extends State<ChatChannelScreen> {
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
-        backgroundColor: RokkhaColors.page,
+        backgroundColor:
+            hasEmergency ? RokkhaColors.dangerSoft : RokkhaColors.page,
         appBar: AppBar(
           backgroundColor: appBarBg,
           foregroundColor: Colors.white,
