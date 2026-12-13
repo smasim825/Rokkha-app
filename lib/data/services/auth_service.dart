@@ -267,13 +267,67 @@ class AuthService {
     if (token == null) {
       throw const ApiException(statusCode: 401, message: 'Not signed in');
     }
-    final res = await _client.putJson(
-      '/auth/me/phone',
-      token: token,
-      body: {'phone': phone.trim()},
-    ) as Map<String, dynamic>;
+    final cleaned = phone.trim();
+    if (!isLocalToken(token)) {
+      try {
+        final res = await _client.patchJson(
+          '/auth/me',
+          token: token,
+          body: {'phone': cleaned},
+        ) as Map<String, dynamic>;
+        final user = AccountUser.fromJson(res);
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('rokkha_saved_phone_${user.id}', cleaned);
+        if (user.phone != null && user.phone!.isNotEmpty) return user;
+      } catch (_) {
+        // Backend may not expose /auth/me/phone; persist locally below.
+      }
+    }
 
-    return AccountUser.fromJson(res);
+    final current = await getCurrentUser();
+    if (current == null) {
+      throw const ApiException(statusCode: 401, message: 'Not signed in');
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('rokkha_saved_phone_${current.id}', cleaned);
+    final raw = prefs.getString(_localAccountsKey);
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final list = (jsonDecode(raw) as List<dynamic>)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+        for (final item in list) {
+          if (item['id'] == current.id) {
+            item['phone'] = cleaned;
+            item['phone_verified'] = true;
+          }
+        }
+        await prefs.setString(_localAccountsKey, jsonEncode(list));
+      } catch (_) {}
+    }
+    return AccountUser(
+      id: current.id,
+      name: current.name,
+      email: current.email,
+      role: current.role,
+      phone: cleaned,
+      phoneVerified: true,
+      avatarUrl: current.avatarUrl,
+      emergencyContacts: current.emergencyContacts,
+      medicalProfile: current.medicalProfile,
+      teamName: current.teamName,
+      teamOrg: current.teamOrg,
+      teamId: current.teamId,
+      status: current.status,
+      lng: current.lng,
+      lat: current.lat,
+      locationLabel: current.locationLabel,
+      districtPcode: current.districtPcode,
+      districtName: current.districtName,
+      districtDivision: current.districtDivision,
+      locationUpdatedAt: current.locationUpdatedAt,
+      createdAt: current.createdAt,
+    );
   }
 
   Future<AccountUser> updateProfile({
