@@ -9,12 +9,14 @@ import '../core/i18n/app_strings.dart';
 import '../core/utils/formatters.dart';
 import '../data/models/alert.dart';
 import '../data/models/auth.dart';
+import '../data/models/emergency_request.dart';
 import '../data/models/family_chat.dart';
 import '../data/models/prediction.dart';
 import '../data/models/rescue_assignment.dart';
 import '../data/services/api_client.dart';
 import '../data/services/auth_service.dart';
 import '../data/services/chat_notification_service.dart';
+import '../data/services/emergency_request_service.dart';
 import '../data/services/family_chat_service.dart';
 import '../data/services/geo_data_service.dart';
 import '../data/services/location_service.dart';
@@ -33,13 +35,15 @@ class AppState extends ChangeNotifier {
     StreamChatService? streamChat,
     ChatNotificationService? chatNotifications,
     RescuerService? rescuer,
+    EmergencyRequestService? emergencyRequests,
   })  : api = api ?? RokkhaApiService(),
         auth = auth ?? AuthService(),
         geo = geo ?? GeoDataService(),
         location = location ?? LocationService(),
         familyChat = familyChat ?? FamilyChatService(),
         streamChat = streamChat ?? StreamChatService(),
-        chatNotifications = chatNotifications ?? ChatNotificationService() {
+        chatNotifications = chatNotifications ?? ChatNotificationService(),
+        emergencyRequests = emergencyRequests ?? EmergencyRequestService() {
     this.rescuer = rescuer ?? RescuerService(auth: this.auth);
     _targetDate = Formatters.dhakaToday();
     this.streamChat.onNotificationEvent = _handleIncomingChatEvent;
@@ -52,8 +56,29 @@ class AppState extends ChangeNotifier {
   final FamilyChatService familyChat;
   final StreamChatService streamChat;
   final ChatNotificationService chatNotifications;
+  final EmergencyRequestService emergencyRequests;
   late final RescuerService rescuer;
   final SosPlatformBridge sosBridge = SosPlatformBridge();
+
+  static const _lastEmergencyReqIdKey = 'rokkha_last_emergency_request_id';
+  EmergencyRequestModel? _myEmergencyRequest;
+  EmergencyRequestModel? get myEmergencyRequest => _myEmergencyRequest;
+  String? _myEmergencyRequestId;
+  String? get myEmergencyRequestId => _myEmergencyRequestId;
+  bool _isEmergencyReqLoading = false;
+  bool get isEmergencyReqLoading => _isEmergencyReqLoading;
+  String? _emergencyReqError;
+  String? get emergencyReqError => _emergencyReqError;
+
+  List<EmergencyRequestModel> _teamEmergencyRequests = const [];
+  List<EmergencyRequestModel> get teamEmergencyRequests =>
+      _teamEmergencyRequests;
+  bool _isTeamRequestsLoading = false;
+  bool get isTeamRequestsLoading => _isTeamRequestsLoading;
+  String? _teamRequestsError;
+  String? get teamRequestsError => _teamRequestsError;
+  String _activeTeamId = 'team_alpha';
+  String get activeTeamId => _activeTeamId;
 
   List<RescueAssignment> _rescueAssignments = const [];
   List<RescueAssignment> get rescueAssignments => _rescueAssignments;
@@ -232,7 +257,18 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _restoreSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _myEmergencyRequestId = prefs.getString(_lastEmergencyReqIdKey);
+    } catch (_) {}
     _currentUser = await auth.getCurrentUser();
+    if (_currentUser?.teamId != null &&
+        kPredefinedRescueTeams.any((t) => t.id == _currentUser!.teamId)) {
+      _activeTeamId = _currentUser!.teamId!;
+    }
+    if (_myEmergencyRequestId != null) {
+      unawaited(refreshMyEmergencyRequest());
+    }
     if (_currentUser?.lat != null && _currentUser?.lng != null) {
       await refreshLocationReport();
     }
@@ -484,10 +520,10 @@ class AppState extends ChangeNotifier {
 
   Future<void> loginDemoRescuer() async {
     _currentUser = await auth.loginDemoRescuer();
+    _activeTeamId = 'team_alpha';
     _navIndex = 0;
     notifyListeners();
-    await refreshRescuerData(notifyNew: false);
-    startRescuerPolling();
+    unawaited(fetchTeamEmergencyRequests(teamId: 'team_alpha'));
   }
 
   Future<void> register({
@@ -789,6 +825,15 @@ class AppState extends ChangeNotifier {
         contactPhone: contactPhone ?? _currentUser?.phone,
         note: note,
       );
+      await _syncToCentralEmergencyApi(
+        lat: lat,
+        lng: lng,
+        address: fallbackArea ?? _currentUser?.locationLabel,
+        needs: needs,
+        people: people,
+        contactPhone: contactPhone ?? _currentUser?.phone,
+        note: note,
+      );
       await _clearPendingOfflineSos();
       await refreshActiveSos();
       await _notifyFamilySosState(isSos: true);
@@ -822,6 +867,161 @@ class AppState extends ChangeNotifier {
       rethrow;
     } finally {
       _isSosBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _syncToCentralEmergencyApi({
+    double? lat,
+    double? lng,
+    String? address,
+    List<String> needs = const ['evacuation'],
+    int people = 1,
+    String? contactPhone,
+    String? note,
+  }) async {
+    try {
+      final parts = <String>[
+        if (note != null && note.trim().isNotEmpty)
+          note.trim()
+        else
+          'Emergency assistance required (${needs.join(', ')}, $people person/people)',
+        if (contactPhone != null && contactPhone.trim().isNotEmpty)
+          'Phone: ${contactPhone.trim()}',
+      ];
+      final created = await emergencyRequests.createRequest(
+        description: parts.join(' | '),
+        latitude: lat ?? _currentUser?.lat ?? 23.8103,
+        longitude: lng ?? _currentUser?.lng ?? 90.4125,
+        address: (address != null && address.trim().isNotEmpty)
+            ? address.trim()
+            : 'Bangladesh',
+      );
+      _myEmergencyRequest = created;
+      _myEmergencyRequestId = created.id;
+      _emergencyReqError = null;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_lastEmergencyReqIdKey, created.id);
+      notifyListeners();
+    } catch (_) {
+      // Do not fail FastAPI SOS flow if Next.js emergency API is unreachable.
+    }
+  }
+
+  Future<EmergencyRequestModel> submitCentralEmergencyRequest({
+    required String description,
+    String? address,
+  }) async {
+    _isEmergencyReqLoading = true;
+    _emergencyReqError = null;
+    notifyListeners();
+    try {
+      double lat = _currentUser?.lat ?? 23.8103;
+      double lng = _currentUser?.lng ?? 90.4125;
+      try {
+        final pos = await location.getCurrentLocation();
+        lat = pos.lat;
+        lng = pos.lng;
+      } catch (_) {}
+      final phone = _currentUser?.phone;
+      final fullDesc = (phone != null && phone.trim().isNotEmpty)
+          ? '${description.trim()} | Phone: ${phone.trim()}'
+          : description.trim();
+      final created = await emergencyRequests.createRequest(
+        description: fullDesc,
+        latitude: lat,
+        longitude: lng,
+        address: (address != null && address.trim().isNotEmpty)
+            ? address.trim()
+            : (_currentUser?.locationLabel ?? 'Dhaka, Bangladesh'),
+      );
+      _myEmergencyRequest = created;
+      _myEmergencyRequestId = created.id;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_lastEmergencyReqIdKey, created.id);
+      return created;
+    } catch (e) {
+      _emergencyReqError = e.toString();
+      rethrow;
+    } finally {
+      _isEmergencyReqLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshMyEmergencyRequest() async {
+    final id = _myEmergencyRequestId ?? _myEmergencyRequest?.id;
+    if (id == null || id.isEmpty) return;
+    _isEmergencyReqLoading = true;
+    _emergencyReqError = null;
+    notifyListeners();
+    try {
+      final fetched = await emergencyRequests.getRequestById(id);
+      if (fetched != null) {
+        _myEmergencyRequest = fetched;
+      }
+    } catch (e) {
+      _emergencyReqError = e.toString();
+    } finally {
+      _isEmergencyReqLoading = false;
+      notifyListeners();
+    }
+  }
+
+  void setActiveTeamId(String teamId) {
+    if (_activeTeamId == teamId) return;
+    _activeTeamId = teamId;
+    notifyListeners();
+    unawaited(fetchTeamEmergencyRequests(teamId: teamId));
+  }
+
+  Future<void> fetchTeamEmergencyRequests({String? teamId}) async {
+    final targetTeam = teamId ?? _activeTeamId;
+    _isTeamRequestsLoading = true;
+    _teamRequestsError = null;
+    notifyListeners();
+    try {
+      _teamEmergencyRequests =
+          await emergencyRequests.getAssignedRequests(targetTeam);
+    } catch (e) {
+      _teamRequestsError = e.toString();
+    } finally {
+      _isTeamRequestsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> updateTeamRequestStatus(String requestId, String status) async {
+    _isTeamRequestsLoading = true;
+    _teamRequestsError = null;
+    notifyListeners();
+    try {
+      final updated = await emergencyRequests.updateStatus(requestId, status);
+      _teamEmergencyRequests = _teamEmergencyRequests
+          .map((r) => r.id == requestId ? updated : r)
+          .toList();
+    } catch (e) {
+      _teamRequestsError = e.toString();
+      rethrow;
+    } finally {
+      _isTeamRequestsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> releaseTeamRequest(String requestId) async {
+    _isTeamRequestsLoading = true;
+    _teamRequestsError = null;
+    notifyListeners();
+    try {
+      await emergencyRequests.releaseAssignment(requestId);
+      _teamEmergencyRequests =
+          _teamEmergencyRequests.where((r) => r.id != requestId).toList();
+    } catch (e) {
+      _teamRequestsError = e.toString();
+      rethrow;
+    } finally {
+      _isTeamRequestsLoading = false;
       notifyListeners();
     }
   }

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/rokkha_theme.dart';
+import '../../../data/models/emergency_request.dart';
 import '../../../data/models/rescue_assignment.dart';
 import '../../../state/app_state.dart';
 import '../models/rescue_mission.dart';
@@ -346,6 +348,143 @@ class RescuerMissionsScreen extends StatelessWidget {
               ),
             ],
           ),
+
+          // Live Centralized Emergency Requests (Next.js moderator-api)
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Assigned Emergency Requests',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF263B32),
+                  ),
+                ),
+              ),
+              DropdownButton<String>(
+                value: appState.activeTeamId,
+                underline: const SizedBox.shrink(),
+                isDense: true,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF263B32),
+                ),
+                items: kPredefinedRescueTeams
+                    .map((t) => DropdownMenuItem(
+                          value: t.id,
+                          child: Text(t.name),
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) appState.setActiveTeamId(v);
+                },
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Refresh assigned requests',
+                onPressed: appState.isTeamRequestsLoading
+                    ? null
+                    : () => appState.fetchTeamEmergencyRequests(),
+                icon: appState.isTeamRequestsLoading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh_rounded, size: 20),
+              ),
+            ],
+          ),
+          if (appState.teamRequestsError != null) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: RokkhaColors.dangerSoft,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                appState.teamRequestsError!,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: RokkhaColors.dangerAccent,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          if (appState.teamEmergencyRequests.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFAFAF7),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFEDEBE2)),
+              ),
+              child: const Text(
+                'No assigned emergency requests for this team yet. Tap Refresh after the moderator assigns one.',
+                style: TextStyle(fontSize: 12.5, color: Color(0xFF56645D)),
+              ),
+            )
+          else
+            for (final req in appState.teamEmergencyRequests)
+              _CentralEmergencyRequestCard(
+                request: req,
+                busy: appState.isTeamRequestsLoading,
+                onOpenMaps: () async {
+                  final uri = Uri.parse(
+                    'https://www.google.com/maps/search/?api=1&query=${req.location.latitude},${req.location.longitude}',
+                  );
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                },
+                onUpdateStatus: (nextStatus) async {
+                  try {
+                    await appState.updateTeamRequestStatus(req.id, nextStatus);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Updated status to $nextStatus'),
+                          backgroundColor: const Color(0xFF263B32),
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Update failed: $e'),
+                          backgroundColor: RokkhaColors.dangerAccent,
+                        ),
+                      );
+                    }
+                  }
+                },
+                onRelease: () async {
+                  try {
+                    await appState.releaseTeamRequest(req.id);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Request released back to moderator'),
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Release failed: $e'),
+                          backgroundColor: RokkhaColors.dangerAccent,
+                        ),
+                      );
+                    }
+                  }
+                },
+              ),
 
           // Live Backend Assignments (if moderator assigned one on website)
           if (liveActive.isNotEmpty) ...[
@@ -990,6 +1129,160 @@ class _LiveAssignmentCard extends StatelessWidget {
                 child: const Text('Mark Live Mission Rescued'),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CentralEmergencyRequestCard extends StatelessWidget {
+  const _CentralEmergencyRequestCard({
+    required this.request,
+    required this.busy,
+    required this.onOpenMaps,
+    required this.onUpdateStatus,
+    required this.onRelease,
+  });
+
+  final EmergencyRequestModel request;
+  final bool busy;
+  final VoidCallback onOpenMaps;
+  final ValueChanged<String> onUpdateStatus;
+  final VoidCallback onRelease;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = request.status.toLowerCase();
+    final isAssigned = status == 'assigned';
+    final isInProgress = status == 'in_progress';
+    final isCompleted = status == 'completed';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFAFAF7),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isCompleted
+              ? const Color(0xFF27966B)
+              : isInProgress
+                  ? const Color(0xFF2563EB)
+                  : const Color(0xFFC69A50),
+          width: 1.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEDEBE2),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  status.toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF263B32),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'ID: ${request.id}',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF78958A),
+                  ),
+                ),
+              ),
+              if (request.createdAt != null)
+                Text(
+                  DateFormat('HH:mm').format(request.createdAt!.toLocal()),
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: Color(0xFF78958A),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            request.description,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF263B32),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${request.location.address} (${request.location.latitude.toStringAsFixed(4)}, ${request.location.longitude.toStringAsFixed(4)})',
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: Color(0xFF56645D),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+              ),
+              onPressed: onOpenMaps,
+              icon: const Icon(Icons.directions_outlined, size: 17),
+              label: const Text('Open in Google Maps'),
+            ),
+          ),
+          if (!isCompleted) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                OutlinedButton(
+                  onPressed: busy ? null : onRelease,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: RokkhaColors.dangerAccent,
+                    side: const BorderSide(color: RokkhaColors.dangerAccent),
+                  ),
+                  child: const Text('Facing Issue'),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: busy
+                        ? null
+                        : () => onUpdateStatus(
+                              isAssigned ? 'in_progress' : 'completed',
+                            ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isInProgress
+                          ? const Color(0xFF27966B)
+                          : const Color(0xFF263B32),
+                      foregroundColor: Colors.white,
+                    ),
+                    child: Text(
+                      isAssigned
+                          ? 'Start Rescue (In Progress)'
+                          : 'Complete Rescue',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

@@ -181,39 +181,31 @@ class AuthService {
   }
 
   Future<AccountUser> loginDemoRescuer() async {
-    try {
-      final res = await _client.postJson(
-        '/auth/demo',
-        body: const {'role': 'rescuer'},
-      ) as Map<String, dynamic>;
-      return await _saveSessionResponse(res);
-    } catch (_) {
-      final fallback = <String, dynamic>{
-        'id': 'demo_rescuer_01',
-        'name': 'Tariqul Islam',
-        'email': 'rescue-team@ops.rokkha.app',
-        'role': 'rescuer',
-        'status': 'active',
-        'team': {
-          'id': 'SRU-01',
-          'name': 'Sunamganj Rescue Unit 01',
-          'organization': 'Rokkha Response Network',
-        },
-        'created_at': '2026-01-01T00:00:00Z',
-      };
-      await _saveToken('${localTokenPrefix}demo_rescuer_01');
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_localAccountsKey);
-      final list = raw != null && raw.isNotEmpty
-          ? (jsonDecode(raw) as List<dynamic>)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList()
-          : <Map<String, dynamic>>[];
-      list.removeWhere((a) => a['id'] == 'demo_rescuer_01');
-      list.add(fallback);
-      await prefs.setString(_localAccountsKey, jsonEncode(list));
-      return AccountUser.fromJson(fallback);
-    }
+    final teamAlphaUser = <String, dynamic>{
+      'id': 'rescuer_team_alpha',
+      'name': 'Rescue Team Alpha',
+      'email': 'team_alpha@rokkha.app',
+      'role': 'rescuer',
+      'status': 'active',
+      'team': {
+        'id': 'team_alpha',
+        'name': 'Rescue Team Alpha',
+        'organization': 'Rokkha Response Network',
+      },
+      'created_at': '2026-01-01T00:00:00Z',
+    };
+    await _saveToken('${localTokenPrefix}rescuer_team_alpha');
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_localAccountsKey);
+    final list = raw != null && raw.isNotEmpty
+        ? (jsonDecode(raw) as List<dynamic>)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList()
+        : <Map<String, dynamic>>[];
+    list.removeWhere((a) => a['id'] == 'rescuer_team_alpha');
+    list.add(teamAlphaUser);
+    await prefs.setString(_localAccountsKey, jsonEncode(list));
+    return AccountUser.fromJson(teamAlphaUser);
   }
 
   Future<AccountUser> register({

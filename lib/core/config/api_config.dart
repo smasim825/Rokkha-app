@@ -9,6 +9,12 @@ class ApiConfig {
     defaultValue: 'https://rokkha-backend.onrender.com/api/v1',
   );
 
+  /// Centralized Next.js Moderator API base URL (`/api/emergency-requests`).
+  static const String emergencyApiBaseUrl = String.fromEnvironment(
+    'EMERGENCY_API_URL',
+    defaultValue: 'http://localhost:3000',
+  );
+
   static const Duration requestTimeout = Duration(seconds: 25);
   static const Duration coldStartTimeout = Duration(seconds: 45);
 

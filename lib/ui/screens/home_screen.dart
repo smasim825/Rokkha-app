@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/rokkha_theme.dart';
 import '../../core/utils/formatters.dart';
+import '../../data/models/emergency_request.dart';
 import '../../state/app_state.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/request_help_sheet.dart';
@@ -75,6 +76,20 @@ class HomeScreen extends StatelessWidget {
                     }
                   }
                 },
+              ),
+            ),
+          if (state.myEmergencyRequestId != null ||
+              state.myEmergencyRequest != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: _EmergencyRequestTrackerCard(
+                requestId: state.myEmergencyRequestId ??
+                    state.myEmergencyRequest?.id ??
+                    '',
+                request: state.myEmergencyRequest,
+                isLoading: state.isEmergencyReqLoading,
+                error: state.emergencyReqError,
+                onRefresh: state.refreshMyEmergencyRequest,
               ),
             ),
           // ── 1. WEBSITE-MATCHED HERO SECTION ──
@@ -1039,6 +1054,149 @@ class _EquipmentChecklistCardState extends State<_EquipmentChecklistCard> {
               },
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmergencyRequestTrackerCard extends StatelessWidget {
+  const _EmergencyRequestTrackerCard({
+    required this.requestId,
+    required this.request,
+    required this.isLoading,
+    required this.error,
+    required this.onRefresh,
+  });
+
+  final String requestId;
+  final EmergencyRequestModel? request;
+  final bool isLoading;
+  final String? error;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = (request?.status ?? 'pending').toLowerCase();
+    final team = request?.assignedTeam;
+    final statusLabel = switch (status) {
+      'assigned' => 'ASSIGNED',
+      'in_progress' => 'IN PROGRESS',
+      'completed' => 'COMPLETED',
+      _ => 'PENDING',
+    };
+    final statusColor = switch (status) {
+      'completed' => RokkhaColors.brand,
+      'in_progress' => const Color(0xFF2563EB),
+      'assigned' => const Color(0xFFC69A50),
+      _ => RokkhaColors.dangerAccent,
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: RokkhaColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: statusColor.withAlpha(140), width: 1.4),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.health_and_safety_outlined,
+                  size: 18, color: statusColor),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'Emergency Request Status',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                    color: RokkhaColors.forestDeep,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: statusColor.withAlpha(28),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  statusLabel,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: statusColor,
+                  ),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Refresh status',
+                onPressed: isLoading ? null : onRefresh,
+                icon: isLoading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh_rounded, size: 19),
+              ),
+            ],
+          ),
+          Text(
+            'Request ID: $requestId',
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: RokkhaColors.muted,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (request != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              request!.description,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: RokkhaColors.ink,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Location: ${request!.location.address} (${request!.location.latitude.toStringAsFixed(4)}, ${request!.location.longitude.toStringAsFixed(4)})',
+              style: const TextStyle(
+                fontSize: 12,
+                color: RokkhaColors.muted,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              team != null
+                  ? 'Assigned Team: ${team.name} (${team.id})'
+                  : 'Assigned Team: Waiting for moderator assignment',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: team != null
+                    ? RokkhaColors.forestDeep
+                    : RokkhaColors.muted,
+              ),
+            ),
+          ],
+          if (error != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              error!,
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: RokkhaColors.dangerAccent,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ],
       ),
     );
