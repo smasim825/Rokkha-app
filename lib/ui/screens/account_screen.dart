@@ -679,19 +679,41 @@ class _AccountScreenState extends State<AccountScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _editNameAndEmail(state),
-                        icon: const Icon(Icons.edit_outlined, size: 16),
-                        label: const Text('Edit Info'),
+                      child: SizedBox(
+                        height: 44,
+                        child: OutlinedButton.icon(
+                          onPressed: () => _editNameAndEmail(state),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          icon: const Icon(Icons.edit_outlined, size: 16),
+                          label: const FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('Edit Info', maxLines: 1),
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _changePhoneWithOtp(state),
-                        icon: const Icon(Icons.verified_user_outlined, size: 16),
-                        label: Text(
-                          user.phoneVerified ? 'Change Phone' : 'Verify Phone',
+                      child: SizedBox(
+                        height: 44,
+                        child: OutlinedButton.icon(
+                          onPressed: () => _changePhoneWithOtp(state),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                          ),
+                          icon:
+                              const Icon(Icons.verified_user_outlined, size: 16),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              user.phoneVerified
+                                  ? 'Change Phone'
+                                  : 'Verify Phone',
+                              maxLines: 1,
+                            ),
+                          ),
                         ),
                       ),
                     ),

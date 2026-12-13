@@ -1083,11 +1083,16 @@ class _EmergencyRequestTrackerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final status = (request?.status ?? 'pending').toLowerCase();
     final team = request?.assignedTeam;
-    final statusLabel = switch (status) {
-      'assigned' => team != null ? 'TEAM ASSIGNED: ${team.name}' : 'ASSIGNED',
-      'in_progress' => team != null ? 'RESCUE IN PROGRESS • ${team.name}' : 'IN PROGRESS',
-      'completed' => 'RESCUE COMPLETED',
-      _ => 'SOS ACTIVATED',
+    final statusTitle = switch (status) {
+      'assigned' => isBn ? 'টিম নির্ধারিত হয়েছে' : 'TEAM ASSIGNED',
+      'in_progress' => isBn ? 'উদ্ধার অভিযান চলছে' : 'RESCUE IN PROGRESS',
+      'completed' => isBn ? 'উদ্ধার সম্পন্ন' : 'RESCUE COMPLETED',
+      _ => isBn ? 'এসওএস সক্রিয়' : 'SOS ACTIVATED',
+    };
+    final teamBadge = switch (status) {
+      'in_progress' => isBn ? 'আসছে' : 'ON THE WAY',
+      'completed' => isBn ? 'সম্পন্ন' : 'COMPLETED',
+      _ => isBn ? 'নির্ধারিত' : 'ASSIGNED',
     };
 
     return Container(
@@ -1106,35 +1111,109 @@ class _EmergencyRequestTrackerCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  statusLabel,
-                  maxLines: 2,
+                  statusTitle,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 13,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.3,
                   ),
                 ),
               ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: 'Refresh status',
-                onPressed: isLoading ? null : onRefresh,
-                icon: isLoading
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: isLoading ? null : onRefresh,
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(32),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: Colors.white.withAlpha(90)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isLoading)
+                        const SizedBox(
+                          width: 13,
+                          height: 13,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      else
+                        const Icon(Icons.refresh_rounded,
+                            color: Colors.white, size: 15),
+                      const SizedBox(width: 4),
+                      Text(
+                        isBn ? 'রিফ্রেশ' : 'Refresh',
+                        style: const TextStyle(
                           color: Colors.white,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
                         ),
-                      )
-                    : const Icon(Icons.refresh_rounded,
-                        color: Colors.white, size: 19),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
+          if (team != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withAlpha(28),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.white.withAlpha(75)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.health_and_safety_rounded,
+                    color: Colors.white,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      team.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      teamBadge,
+                      style: const TextStyle(
+                        color: RokkhaColors.dangerAccent,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
