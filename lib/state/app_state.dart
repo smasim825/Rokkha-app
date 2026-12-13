@@ -853,7 +853,12 @@ class AppState extends ChangeNotifier {
       );
       await _clearPendingOfflineSos();
       await refreshActiveSos();
-      await _notifyFamilySosState(isSos: true);
+      await _notifyFamilySosState(
+        isSos: true,
+        lat: lat,
+        lng: lng,
+        areaLabel: fallbackArea,
+      );
       return created;
     } on ApiException catch (e) {
       if (e.isNetworkError) {
@@ -1140,7 +1145,12 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> _notifyFamilySosState({required bool isSos}) async {
+  Future<void> _notifyFamilySosState({
+    required bool isSos,
+    double? lat,
+    double? lng,
+    String? areaLabel,
+  }) async {
     final senderName = _currentUser?.name ?? 'Family Member';
     final senderId = _currentUser?.id ?? 'system';
     final title = isSos ? '🚨 SOS Emergency Alert' : '✅ Marked as Safe';
@@ -1163,20 +1173,20 @@ class AppState extends ChangeNotifier {
       final utcStr =
           '${nowUtc.year}-${nowUtc.month.toString().padLeft(2, '0')}-${nowUtc.day.toString().padLeft(2, '0')} '
           '${nowUtc.hour.toString().padLeft(2, '0')}:${nowUtc.minute.toString().padLeft(2, '0')} UTC';
-      double? lat = _currentUser?.lat;
-      double? lng = _currentUser?.lng;
-      String? areaLabel = _currentUser?.locationLabel;
+      double? resolvedLat = lat ?? _currentUser?.lat ?? _myEmergencyRequest?.location.latitude;
+      double? resolvedLng = lng ?? _currentUser?.lng ?? _myEmergencyRequest?.location.longitude;
+      String? resolvedArea = areaLabel ?? _currentUser?.locationLabel ?? _myEmergencyRequest?.location.address;
       for (final sos in _activeSosList) {
         if (sos.userId == senderId) {
-          lat = sos.lat ?? lat;
-          lng = sos.lng ?? lng;
-          areaLabel = sos.locationLabel.isNotEmpty ? sos.locationLabel : areaLabel;
+          resolvedLat = sos.lat ?? resolvedLat;
+          resolvedLng = sos.lng ?? resolvedLng;
+          resolvedArea = sos.locationLabel.isNotEmpty ? sos.locationLabel : resolvedArea;
           break;
         }
       }
-      final locLine = (lat != null && lng != null)
-          ? '${areaLabel ?? 'Unknown area'}\n(${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)})'
-          : (areaLabel ?? 'Unknown location');
+      final locLine = (resolvedLat != null && resolvedLng != null)
+          ? '${(resolvedArea != null && resolvedArea.trim().isNotEmpty) ? resolvedArea : 'Bangladesh'}\n(${resolvedLat.toStringAsFixed(5)}, ${resolvedLng.toStringAsFixed(5)})'
+          : (resolvedArea ?? 'Unknown location');
       final msgText = isSos
           ? '🚨 EMERGENCY ALERT\n\n'
               '$senderName has activated SOS and may need immediate help.\n\n'
