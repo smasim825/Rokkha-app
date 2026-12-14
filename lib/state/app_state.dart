@@ -817,34 +817,31 @@ class AppState extends ChangeNotifier {
           lng = pos.lng;
           accuracy = pos.accuracyMeters;
         } catch (_) {
-          // Never report saved home coordinates as live GPS; fall back to district/place.
           fallbackPcode ??= _currentUser?.districtPcode;
           fallbackArea ??= _currentUser?.locationLabel;
         }
       }
 
+      // Always ensure GPS coordinates exist (fall back to user coords or Dhaka if GPS failed).
+      if (lat == null || lng == null) {
+        lat = _currentUser?.lat ?? 23.8103;
+        lng = _currentUser?.lng ?? 90.4125;
+      }
+
       // If running on an emulator/simulator outside Bangladesh (e.g. Cupertino),
       // fall back to Dhaka so SOS & emergency_requests always succeed.
-      if (lat != null &&
-          lng != null &&
-          (lat < 20.3 || lat > 26.9 || lng < 87.4 || lng > 93.3)) {
+      if (lat < 20.3 || lat > 26.9 || lng < 87.4 || lng > 93.3) {
         lat = 23.8103;
         lng = 90.4125;
         fallbackArea ??= 'Dhaka, Bangladesh';
       }
 
-      if (lat != null && lng != null && (fallbackArea == null || fallbackArea.trim().isEmpty)) {
+      if (fallbackArea == null || fallbackArea.trim().isEmpty) {
         final district = geo.findByPoint(LatLng(lat, lng));
         if (district != null) {
           fallbackPcode ??= district.pcode;
           fallbackArea = '${district.name}, Bangladesh';
         }
-      }
-
-      if ((lat == null || lng == null) &&
-          (fallbackPcode == null || fallbackPcode.isEmpty)) {
-        fallbackPcode =
-            _districts.isNotEmpty ? _districts.first.pcode : 'BD3026';
       }
 
       final created = await familyChat.activateSos(

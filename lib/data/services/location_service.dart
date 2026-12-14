@@ -33,16 +33,28 @@ class LocationService {
       );
     }
 
-    final pos = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        timeLimit: Duration(seconds: 15),
-      ),
-    );
-    return LocationResult(
-      lat: pos.latitude,
-      lng: pos.longitude,
-      accuracyMeters: pos.accuracy,
-    );
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 8),
+        ),
+      );
+      return LocationResult(
+        lat: pos.latitude,
+        lng: pos.longitude,
+        accuracyMeters: pos.accuracy,
+      );
+    } catch (_) {
+      final last = await Geolocator.getLastKnownPosition();
+      if (last != null) {
+        return LocationResult(
+          lat: last.latitude,
+          lng: last.longitude,
+          accuracyMeters: last.accuracy,
+        );
+      }
+      rethrow;
+    }
   }
 }
