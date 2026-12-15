@@ -52,7 +52,7 @@ During floods in Bangladesh, the challenge is not only knowing where the water i
 <p align="center">
   <img src="assets/images/for%20readme/citizen_portal_strip.png" width="100%" alt="Citizen Portal — Sign In, Home & Active SOS, Flood Map, Family SOS Alerts, Shelters & Hotlines"/>
   <br/>
-  <sub><strong>Sign In &amp; Landing</strong> · <strong>Home &amp; Active SOS</strong> · <strong>Flood Risk &amp; OSRM Map</strong> · <strong>Family SOS Alerts</strong> · <strong>Shelters &amp; 999/102</strong></sub>
+  <sub><strong>Sign In &amp; Landing</strong> · <strong>Home &amp; Forecast</strong> · <strong>Flood Risk Map</strong> · <strong>Family SOS Chat</strong> · <strong>Best Route &amp; Shelters</strong></sub>
 </p>
 
 ### 2. Rescuer Field Responder Portal
