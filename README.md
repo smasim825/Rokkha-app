@@ -49,16 +49,16 @@ During floods in Bangladesh, the challenge is not only knowing where the water i
 ## 📱 App Interface & Visual Tour
 
 ### 1. Citizen / Victim Portal
-| 🚀 Landing & Sign In | 🏠 Home & Active SOS Bar | 🗺️ Flood Risk & Route Map | 💬 Family Group SOS Alerts | 🏥 Shelters & Hotlines |
+| 🚀 Sign In & Landing | 🏠 Home & Active SOS | 🗺️ Flood Risk & Map | 💬 Family SOS Alerts | 🏥 Shelters & Aid |
 |:---:|:---:|:---:|:---:|:---:|
-| <img src="assets/images/for%20readme/mockup_landing.png" width="190" alt="Landing & Sign In"/> | <img src="assets/images/for%20readme/mockup_home.png" width="190" alt="Home Dashboard & Active SOS"/> | <img src="assets/images/for%20readme/mockup_map.png" width="190" alt="Flood Risk & OSRM Map"/> | <img src="assets/images/for%20readme/mockup_chat.png" width="190" alt="Family Group SOS Alert"/> | <img src="assets/images/for%20readme/mockup_shelters.png" width="190" alt="Shelters & Emergency Hotlines"/> |
-| *Guest, Citizen & Rescue Login* | *Forecast, Offline SMS & `I'M SAFE NOW`* | *District risk & OSRM safe routes* | *Full-red SOS group alert card* | *Nearest shelters & 999 / 102* |
+| <img src="assets/images/for%20readme/mockup_landing.png" width="175" height="357" alt="Landing & Sign In"/> | <img src="assets/images/for%20readme/mockup_home.png" width="175" height="357" alt="Home Dashboard & Active SOS"/> | <img src="assets/images/for%20readme/mockup_map.png" width="175" height="357" alt="Flood Risk & OSRM Map"/> | <img src="assets/images/for%20readme/mockup_chat.png" width="175" height="357" alt="Family Group SOS Alert"/> | <img src="assets/images/for%20readme/mockup_shelters.png" width="175" height="357" alt="Shelters & Emergency Hotlines"/> |
+| *Guest, Citizen & Rescue Login* | *Forecast, Offline SMS & SOS* | *District risk & OSRM routes* | *Full-red SOS group alert* | *Nearest shelters & 999 / 102* |
 
 ### 2. Rescuer Field Responder Portal
-| 📋 Missions & Dispatch | 🧭 Operations Map & Routes | 📡 Field Reports | 👥 Team & Readiness |
+| 📋 Missions & Dispatch | 🧭 Operations Map | 📡 Field Reports | 👥 Team & Readiness |
 |:---:|:---:|:---:|:---:|
-| <img src="assets/images/for%20readme/mockup_rescuer_missions.png" width="220" alt="Rescuer Missions"/> | <img src="assets/images/for%20readme/mockup_rescuer_map.png" width="220" alt="Rescuer Operations Map"/> | <img src="assets/images/for%20readme/mockup_rescuer_reports.png" width="220" alt="Field Reports"/> | <img src="assets/images/for%20readme/mockup_rescuer_team.png" width="220" alt="Team & Readiness"/> |
-| *Assigned requests & `Start Rescue`* | *Up to 6 paths from base to victim* | *Hazard reports & `PENDING_SYNC`* | *Status, gear & GPS sharing* |
+| <img src="assets/images/for%20readme/mockup_rescuer_missions.png" width="210" height="429" alt="Rescuer Missions"/> | <img src="assets/images/for%20readme/mockup_rescuer_map.png" width="210" height="429" alt="Rescuer Operations Map"/> | <img src="assets/images/for%20readme/mockup_rescuer_reports.png" width="210" height="429" alt="Field Reports"/> | <img src="assets/images/for%20readme/mockup_rescuer_team.png" width="210" height="429" alt="Team & Readiness"/> |
+| *Assigned requests & `Start Rescue`* | *Up to 6 paths to victim* | *Hazard reports & `PENDING_SYNC`* | *Status, gear & GPS sharing* |
 
 ---
 
