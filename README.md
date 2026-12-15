@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/images/hero.png" width="100%" alt="Rokkha (রক্ষা) — Climate Shield: Flood Safety & Rescue Coordination Platform for Bangladesh"/>
+  <img src="assets/images/for%20readme/banner.jpg" width="100%" alt="Rokkha (রক্ষা) — Climate Shield: Flood Safety & Rescue Coordination Platform for Bangladesh"/>
 </p>
 
 # Rokkha (রক্ষা) — Climate Shield: Flood Safety, AI Route Intelligence & Rescue Coordination
