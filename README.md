@@ -48,18 +48,16 @@ During floods in Bangladesh, the challenge is not only knowing where the water i
 
 ## 📱 App Interface & Visual Tour
 
-> *Add your mobile screenshots under `assets/images/for readme/` to populate the visual tour below.*
-
 ### 1. Citizen / Victim Portal
 | 🏠 Home & Active SOS Bar | 🗺️ Flood Risk & Route Map | 💬 Family Group SOS Alerts | 🏥 Shelters & Hotlines |
 |:---:|:---:|:---:|:---:|
-| *Drop `mockup_home.png`* | *Drop `mockup_map.png`* | *Drop `mockup_chat.png`* | *Drop `mockup_shelters.png`* |
+| <img src="assets/images/for%20readme/mockup_home.png" width="220" alt="Home Dashboard & Active SOS"/> | <img src="assets/images/for%20readme/mockup_map.png" width="220" alt="Flood Risk & OSRM Map"/> | <img src="assets/images/for%20readme/mockup_chat.png" width="220" alt="Family Group SOS Alert"/> | <img src="assets/images/for%20readme/mockup_shelters.png" width="220" alt="Shelters & Emergency Hotlines"/> |
 | *Forecast, Offline SMS & `I'M SAFE NOW`* | *District risk & OSRM safe routes* | *Full-red SOS group alert card* | *Nearest shelters & 999 / 102* |
 
 ### 2. Rescuer Field Responder Portal
 | 📋 Missions & Dispatch | 🧭 Operations Map & Routes | 📡 Field Reports | 👥 Team & Readiness |
 |:---:|:---:|:---:|:---:|
-| *Drop `mockup_rescuer_missions.png`* | *Drop `mockup_rescuer_map.png`* | *Drop `mockup_rescuer_reports.png`* | *Drop `mockup_rescuer_team.png`* |
+| <img src="assets/images/for%20readme/mockup_rescuer_missions.png" width="220" alt="Rescuer Missions"/> | <img src="assets/images/for%20readme/mockup_rescuer_map.png" width="220" alt="Rescuer Operations Map"/> | <img src="assets/images/for%20readme/mockup_rescuer_reports.png" width="220" alt="Field Reports"/> | <img src="assets/images/for%20readme/mockup_rescuer_team.png" width="220" alt="Team & Readiness"/> |
 | *Assigned requests & `Start Rescue`* | *Up to 6 paths from base to victim* | *Hazard reports & `PENDING_SYNC`* | *Status, gear & GPS sharing* |
 
 ---
