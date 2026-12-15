@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="assets/hero.png" width="100%" alt="Rokkha (রক্ষা) — Climate Shield: Flood Safety & Rescue Coordination Platform for Bangladesh"/>
+  <img src="assets/images/hero.png" width="100%" alt="Rokkha (রক্ষা) — Climate Shield: Flood Safety & Rescue Coordination Platform for Bangladesh"/>
 </p>
 
 # Rokkha (রক্ষা) — Climate Shield: Flood Safety, AI Route Intelligence & Rescue Coordination
 
 <p align="left">
-  <img src="assets/rokkha-logo.png" height="44" alt="Rokkha Logo"/>
+  <img src="assets/images/rokkha-logo.png" height="44" alt="Rokkha Logo"/>
 </p>
 
 [![Live Web Portal](https://img.shields.io/badge/Live_Web_Portal-rokkha--app.vercel.app-263B32?style=flat&logo=vercel&logoColor=white)](https://rokkha-app.vercel.app/)
@@ -49,10 +49,10 @@ During floods in Bangladesh, the challenge is not only knowing where the water i
 ## 📱 App Interface & Visual Tour
 
 ### 1. Citizen / Victim Portal
-| 🏠 Home & Active SOS Bar | 🗺️ Flood Risk & Route Map | 💬 Family Group SOS Alerts | 🏥 Shelters & Hotlines |
-|:---:|:---:|:---:|:---:|
-| <img src="assets/images/for%20readme/mockup_home.png" width="220" alt="Home Dashboard & Active SOS"/> | <img src="assets/images/for%20readme/mockup_map.png" width="220" alt="Flood Risk & OSRM Map"/> | <img src="assets/images/for%20readme/mockup_chat.png" width="220" alt="Family Group SOS Alert"/> | <img src="assets/images/for%20readme/mockup_shelters.png" width="220" alt="Shelters & Emergency Hotlines"/> |
-| *Forecast, Offline SMS & `I'M SAFE NOW`* | *District risk & OSRM safe routes* | *Full-red SOS group alert card* | *Nearest shelters & 999 / 102* |
+| 🚀 Landing & Sign In | 🏠 Home & Active SOS Bar | 🗺️ Flood Risk & Route Map | 💬 Family Group SOS Alerts | 🏥 Shelters & Hotlines |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="assets/images/for%20readme/mockup_landing.png" width="190" alt="Landing & Sign In"/> | <img src="assets/images/for%20readme/mockup_home.png" width="190" alt="Home Dashboard & Active SOS"/> | <img src="assets/images/for%20readme/mockup_map.png" width="190" alt="Flood Risk & OSRM Map"/> | <img src="assets/images/for%20readme/mockup_chat.png" width="190" alt="Family Group SOS Alert"/> | <img src="assets/images/for%20readme/mockup_shelters.png" width="190" alt="Shelters & Emergency Hotlines"/> |
+| *Guest, Citizen & Rescue Login* | *Forecast, Offline SMS & `I'M SAFE NOW`* | *District risk & OSRM safe routes* | *Full-red SOS group alert card* | *Nearest shelters & 999 / 102* |
 
 ### 2. Rescuer Field Responder Portal
 | 📋 Missions & Dispatch | 🧭 Operations Map & Routes | 📡 Field Reports | 👥 Team & Readiness |
