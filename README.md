@@ -1,38 +1,136 @@
-# Rokkha Mobile (`rokkha_mobile`)
+<p align="center">
+  <img src="assets/hero.png" width="100%" alt="Rokkha (রক্ষা) — Climate Shield: Flood Safety & Rescue Coordination Platform for Bangladesh"/>
+</p>
 
-Flutter mobile application for **Rokkha (রক্ষা)** — Bangladesh flood detection, family coordination, real-time Stream Chat, and SOS emergency response.
+# Rokkha (রক্ষা) — Climate Shield: Flood Safety, AI Route Intelligence & Rescue Coordination
 
-## Features Implemented
+<p align="left">
+  <img src="assets/rokkha-logo.png" height="44" alt="Rokkha Logo"/>
+</p>
 
-- **Live Flood Map & Forecasts:** Bangladesh-only `flutter_map` view with districts, divisions, rivers, and AI flood forecasts.
-- **Family Management & Real-Time Chat (Stream Chat):**
-  - Create family groups, join by invite code (`RK-XXXXXX`), send/accept/reject invitations, manage members, and leave groups.
-  - 1-on-1 direct messaging and family group chats powered by `stream_chat_flutter`.
-  - Share live GPS location in chats.
-- **SOS Emergency & "I'M SAFE NOW":**
-  - Trigger live SOS from the bottom navbar SOS button, saving to FastAPI + MongoDB and broadcasting an emergency alert to authorized family Stream channels.
-  - Persistent red emergency banner on Home and inside relevant family chats (state driven by FastAPI `GET /api/v1/sos/active`).
-  - Owner-only **"I'M SAFE NOW"** resolution (`POST /api/v1/sos/{request_id}/resolve`) with confirmation dialog.
+[![Live Web Portal](https://img.shields.io/badge/Live_Web_Portal-rokkha--app.vercel.app-263B32?style=flat&logo=vercel&logoColor=white)](https://rokkha-app.vercel.app/)
+[![Moderator Rescue Panel](https://img.shields.io/badge/Moderator_Panel-rokkha--app.vercel.app%2Frescue-C69A50?style=flat&logo=vercel&logoColor=white)](https://rokkha-app.vercel.app/rescue)
+[![FastAPI Backend](https://img.shields.io/badge/Cloud_API-Render_FastAPI-009688?style=flat&logo=fastapi&logoColor=white)](https://rokkha-backend.onrender.com/api/v1/health)
+[![Android APK](https://img.shields.io/badge/Android-APK_Release-3DDC84?style=flat&logo=android&logoColor=white)](#local-build--run)
 
-## Backend Environment Variables (`Rokkha/Backend/.env`)
+### Tech Stack
 
-Never expose `STREAM_API_SECRET` in Flutter, Next.js, or Git. Configure these on the FastAPI backend:
+[![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?style=flat&logo=flutter&logoColor=white)]()
+[![Dart](https://img.shields.io/badge/Dart-3.13%2B-0175C2?style=flat&logo=dart&logoColor=white)]()
+[![flutter_map](https://img.shields.io/badge/Maps-flutter__map_%2B_OSRM-263B32?style=flat)]()
+[![Next.js](https://img.shields.io/badge/Web_%26_Moderator-Next.js-000000?style=flat&logo=next.js&logoColor=white)]()
+[![FastAPI](https://img.shields.io/badge/Geospatial_API-FastAPI-009688?style=flat&logo=fastapi&logoColor=white)]()
+[![MongoDB Atlas](https://img.shields.io/badge/Database-MongoDB_Atlas-47A248?style=flat&logo=mongodb&logoColor=white)]()
+[![Bilingual](https://img.shields.io/badge/Language-EN_%2F_%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE-78958A?style=flat)]()
 
-```env
-MONGODB_URI=mongodb://127.0.0.1:27017
-MONGODB_DATABASE=climate_shield
-STREAM_API_KEY=your_stream_api_key
-STREAM_API_SECRET=your_stream_api_secret
+```text
+flutter · dart · ios · android · flutter_map · osrm · fastapi · nextjs · mongodb-atlas · sos-coordination · flood-risk · bangladesh
 ```
 
-## Running Locally
+### Live Endpoints & Portals
 
-1. Start FastAPI backend (`Rokkha/Backend`):
-   ```bash
-   uvicorn app.main:app --reload --port 8000
-   ```
-2. Run Flutter mobile app pointing at local or deployed backend:
-   ```bash
-   flutter pub get
-   flutter run --dart-define=ROKKHA_API_URL=http://127.0.0.1:8000/api/v1
-   ```
+- **Citizen & Map Web Portal:** **[https://rokkha-app.vercel.app/](https://rokkha-app.vercel.app/)**
+- **Moderator Rescue Operations Panel:** **[https://rokkha-app.vercel.app/rescue](https://rokkha-app.vercel.app/rescue)**
+- **FastAPI Geospatial Backend:** `https://rokkha-backend.onrender.com/api/v1`
+
+---
+
+### Problem Statement & Solution
+
+During floods in Bangladesh, the challenge is not only knowing where the water is rising—it is **coordinating who responds**. Rescue requests arrive across scattered phone calls and social media, field teams lack shared real-time visibility, some areas receive duplicate help while remote pockets are missed, and moderators struggle to track which requests are handled.
+
+**Rokkha (রক্ষা) — Climate Shield** connects communities, moderators, and field rescue teams through **three synchronized interfaces**:
+1. **Citizen / Victim Mobile App (iOS & Android):** Bilingual (**EN / বাংলা**) flood-risk dashboard, interactive district/place map, flood-aware shelter routing, private Family Group SOS alerts, 5-second countdown & Shake-to-SOS, live Rescue Team status bar, and **Offline SMS SOS** fallback (`+880 1775-987849`).
+2. **Moderator Rescue Panel ([rokkha-app.vercel.app/rescue](https://rokkha-app.vercel.app/rescue)):** Centralized emergency request queue backed by MongoDB Atlas (`emergency_requests`) to inspect GPS coordinates and assign rescue teams (`team_alpha`, `team_beta`, `team_gamma`).
+3. **Rescuer Field Responder App (Mobile):** Dedicated 4-tab responder interface (**Missions**, **Operations Map**, **Field Reports**, **Team & Readiness**) to receive assignments, view up to 6 ranked routes to the victim, update mission status (`assigned` → `in_progress` → `completed`), and submit offline-capable field reports (`PENDING_SYNC`).
+
+---
+
+## 📱 App Interface & Visual Tour
+
+> *Add your mobile screenshots under `assets/images/for readme/` to populate the visual tour below.*
+
+### 1. Citizen / Victim Portal
+| 🏠 Home & Active SOS Bar | 🗺️ Flood Risk & Route Map | 💬 Family Group SOS Alerts | 🏥 Shelters & Hotlines |
+|:---:|:---:|:---:|:---:|
+| *Drop `mockup_home.png`* | *Drop `mockup_map.png`* | *Drop `mockup_chat.png`* | *Drop `mockup_shelters.png`* |
+| *Forecast, Offline SMS & `I'M SAFE NOW`* | *District risk & OSRM safe routes* | *Full-red SOS group alert card* | *Nearest shelters & 999 / 102* |
+
+### 2. Rescuer Field Responder Portal
+| 📋 Missions & Dispatch | 🧭 Operations Map & Routes | 📡 Field Reports | 👥 Team & Readiness |
+|:---:|:---:|:---:|:---:|
+| *Drop `mockup_rescuer_missions.png`* | *Drop `mockup_rescuer_map.png`* | *Drop `mockup_rescuer_reports.png`* | *Drop `mockup_rescuer_team.png`* |
+| *Assigned requests & `Start Rescue`* | *Up to 6 paths from base to victim* | *Hazard reports & `PENDING_SYNC`* | *Status, gear & GPS sharing* |
+
+---
+
+## 🔄 End-to-End 3-Portal Coordination Flow
+
+```text
+[Victim Mobile App]                 [Web Moderator Panel]                 [Rescuer Mobile App]
+  Tap SOS (5s countdown)              https://rokkha-app.vercel.app/rescue  Rescue Team Alpha
+         │                                       │                                   │
+         ├── POST /api/emergency-requests ──────▶│                                   │
+         │   (GPS lat/lng + phone + district)    │                                   │
+         │                                       ├── Assign Team Alpha ─────────────▶│
+         │                                       │                                   ├── Tap Refresh
+         │                                       │                                   ├── Start Rescue (in_progress)
+         │◀── Victim taps Refresh ───────────────┤◀── PATCH status: in_progress ─────┤   + Open Operations Map
+         │    Shows "Rescue Team Alpha" bar      │                                   │
+         ├── Tap "I'M SAFE NOW" / Complete ─────▶├── Status: completed ─────────────▶│
+```
+
+---
+
+## 🧭 Flood-Aware Route Engine (`OptimalRouteEngine`)
+
+Rokkha's route engine (`lib/data/services/optimal_route_engine.dart`) computes safe evacuation and rescue paths in three stages:
+1. **Candidate Generation:** Queries **OSRM** (`router.project-osrm.org`) for up to 3 driving alternatives plus lateral via-point variations (up to 6 real street-following routes), with an automatic offline corridor graph (`buildCorridorGraph` + bounded DFS, `maxHops = 6`) fallback when OSRM is unreachable.
+2. **Flood & Vehicle Filtering (`_evaluateEdge`):** Filters segments against water depth, flooded-road blocks (`> 0.25 m`), high-risk segments (`risk ≥ 4.5`), boat availability, and per-mode depth limits (`walk`/`rickshaw` ≤ `0.45 m`, `4×4` ≤ `0.75 m`, `rescue_truck` ≤ `0.95 m`), applying flood-slowdown penalties (`1 + effectiveDepth * 0.5`).
+3. **Strategy Ranking:** Ranks valid paths by **Best Distance** (lowest `totalKm`, tie-break `totalRisk`) or **Least Risk Level** (lowest `totalRisk`, tie-break `totalKm`).
+
+---
+
+## 📁 Repository Structure
+
+```text
+rokkha_mobile/
+├── assets/
+│   ├── data/                          # Offline district, forecast & safety data
+│   ├── geo/                           # Bangladesh 64-district GeoJSON boundaries
+│   ├── hero.png                       # Bangladesh 3D flood-risk hero artwork
+│   └── rokkha-logo.png                # Rokkha shield logo
+├── lib/
+│   ├── core/                          # API config, Rokkha theme (#263B32 / #FAFAF7), EN/BN i18n
+│   ├── data/
+│   │   ├── models/                    # Auth, EmergencyRequest, FamilyChat, Geospatial, Predictions
+│   │   └── services/                  # OptimalRouteEngine, LocationService, EmergencyRequestService, FamilyChatService
+│   ├── features/rescuer/              # Dedicated 4-tab Rescuer Portal (Missions, Map, Reports, Team)
+│   ├── state/                         # AppState provider (SOS lifecycle, family groups, GPS)
+│   ├── ui/                            # Citizen Home, Map, Family Chat, Shelters, Account & SOS widgets
+│   └── main.dart
+├── test/                              # Unit & widget tests (widget_test.dart, shake_sos_test.dart)
+└── pubspec.yaml
+```
+
+---
+
+## 🛠️ Local Build & Run
+
+```bash
+# Install dependencies
+flutter pub get
+
+# Analyze and run tests
+flutter analyze
+flutter test
+
+# Run on iOS / Android with live Moderator API
+flutter run \
+  --dart-define=EMERGENCY_API_URL=<MODERATOR_API_URL> \
+  --dart-define=ROKKHA_API_URL=https://rokkha-backend.onrender.com/api/v1
+
+# Build release Android APK
+flutter build apk --release \
+  --dart-define=EMERGENCY_API_URL=<MODERATOR_API_URL>
+```
